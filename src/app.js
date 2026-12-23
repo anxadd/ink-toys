@@ -2,6 +2,8 @@
 THREE.ColorManagement.legacyMode = false; // hex colours are sRGB
 const $ = id => document.getElementById(id), cv = $('c'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lerp = (a, b, t) => a + (b - a) * t, clamp01 = t => Math.min(1, Math.max(0, t)), ease = t => t * t * (3 - 2 * t), U = .01;
+const each = (id, f) => document.querySelectorAll(`[data-do=${id}]`).forEach(f);
+const label = (id, text, on) => each(id, b => { b.lastElementChild.textContent = text; if (on !== undefined) b.setAttribute('aria-pressed', on); });
 class Spring { constructor(k = 120, c = 9) { this.k = k; this.c = c; this.x = this.v = this.to = 0; } kick(v) { this.v += v; }
   step(dt) { for (let i = 0; i < 2; i++) { this.v += ((this.to - this.x) * this.k - this.v * this.c) * dt / 2; this.x += this.v * dt / 2; } return this.x; } }
 
@@ -275,7 +277,7 @@ function worldStep(dt, e) {
 // ================= sound
 const A = { on: true, ctx: null,
   wake() { try { if (!this.ctx) { const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), comp = c.createDynamicsCompressor(), d = c.createDelay(1), f = c.createGain(), w = c.createGain();
-      this.out = c.createGain(); this.out.connect(comp); comp.connect(c.destination); d.delayTime.value = .51; f.gain.value = .34; w.gain.value = .3; this.send = c.createGain(); this.send.connect(this.out); this.send.connect(d); d.connect(f); f.connect(d); d.connect(w); w.connect(this.out);
+      this.out = c.createGain(); this.out.connect(comp); comp.connect(c.destination); d.delayTime.value = Math.min(.95, S.len * 3); this.delay = d; f.gain.value = .34; w.gain.value = .3; this.send = c.createGain(); this.send.connect(this.out); this.send.connect(d); d.connect(f); f.connect(d); d.connect(w); w.connect(this.out);
       const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; } this.ctx.resume(); } catch (e) {} },
   tone(f, { f2 = f, t = 1.2, v = .14, type = 'sine', when = 0, wet = false } = {}) { if (!this.on || !this.ctx) return; const c = this.ctx, n = Math.max(c.currentTime, when), o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(f2, n + t * .5); g.gain.setValueAtTime(.0001, n); g.gain.linearRampToValueAtTime(v, n + .006); g.gain.exponentialRampToValueAtTime(.0004, n + t); o.connect(g); g.connect(wet ? this.send : this.out); o.start(n); o.stop(n + t + .05); },
@@ -284,15 +286,18 @@ const A = { on: true, ctx: null,
   // the panda's chime: a struck bar, like a celesta. In-tune overtones that fade faster than the note itself.
   chime(m, when = 0, v = .16) { if (!this.on || !this.ctx) return; const f = 440 * Math.pow(2, (m - 69) / 12); [[1, 1, 1.9], [2, .28, 1.1], [3, .16, .6], [6, .05, .18]].forEach(([k, a, t]) => this.tone(f * k, { v: v * a, t, when, wet: true })); } };
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-const CHORD = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62], [52, 55, 59], [50, 53, 57]], ROUND = [0, 1, 2, 3, 0, 5, 4, 3];
-const S = { on: 0, sing: 0, play: false, step: 0, next: 0, bar: 0, chord: 0, hold: 0, drums: 1, q: [], len: .17, tune: [0, -1, -1, 2, -1, 1, 3, -1, -1, 2, -1, -1] };
+const CHORD = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62], [52, 55, 59], [50, 53, 57]];
+const S = { ph: 0, tune_: 0, round_: 0, on: 0, sing: 0, play: false, step: 0, next: 0, bar: 0, chord: 0, hold: 0, drums: 1, q: [], len: .17, tune: null };
+const TUNES = [[0, -1, -1, 2, -1, 1, 3, -1, -1, 2, -1, -1], [2, -1, 1, 0, -1, -1, 2, -1, 3, 4, -1, -1], [3, -1, -1, -1, -1, 2, 1, -1, -1, 0, -1, -1], [0, -1, 1, 2, -1, -1, 4, -1, 3, 2, -1, -1]]; S.tune = TUNES[0];
+const ROUNDS = [[0, 1, 2, 3, 0, 5, 4, 3], [0, 3, 1, 4, 0, 3, 5, 4], [2, 3, 0, 1, 2, 4, 5, 3], [5, 3, 2, 0, 5, 1, 0, 4]];
+const bpm = () => Math.round(20 / S.len); // three steps to a beat
 let time = 0;
 const clock = () => A.ctx && A.ctx.state === 'running' ? A.ctx.currentTime : time;
 function sequence() {
   const now = clock(); if (Math.abs(S.next - now) > 1) S.next = now + .06; // the clock changed, or the tab was away
   while (S.play && S.next < now + .1) {
     const i = S.step, t = S.next, b = beads[i];
-    if (i === 0 && S.bar++ && --S.hold < 0) S.chord = ROUND[S.bar % 8];
+    if (i === 0 && S.bar++ && --S.hold < 0) S.chord = ROUNDS[S.round_][S.bar % 8];
     const c = CHORD[S.chord];
     if (b && b.on) { const m = c[i % 3] + 12 * [1, 2, 2, 1][i / 3 | 0]; A.tone(hz(m), { v: .13, t: 1.1, when: t, wet: true }); A.tone(hz(m) * 2.76, { v: .03, t: .35, when: t, wet: true }); }
     if (i % 6 === 0) A.tone(hz(c[0] - 12), { v: .2, t: .8, when: t, type: 'triangle' });
@@ -320,7 +325,7 @@ let mouthTo = 0, mouthT = 0, mouth = 0, blink = 0, blinkAt = 2, show_ = false, c
 let view = '', up = false, rise = 0, riseTo = 0, apart = false, W = 1, Hh = 1, thump = 0, wobble = 0, wave = 0, idle = 0, still = 0, dirty = 2, smash = 0, flip = 0, spin = 1; const waves = [];
 const hop = new Spring(170, 9), dent = new Spring(260, 10), pull = [new Spring(230, 7), new Spring(230, 7), new Spring(230, 7)]; let grab = null;
 const VIEW = {
-  citadel: { bg: '#4a1a33', flatBg: '#c6bac2', at: [.1, 1.25, 0], th: -.72, ph: 1.33, fov: 44, hx: 3.75, hy: 3.9, sky: .16, sun: .6, rim: 1.5, exp: 1.1, sunAt: [-4, 9, -3], say: 'Hit play. Hold the black one down.' },
+  citadel: { bg: '#4a1a33', flatBg: '#c6bac2', at: [.1, 1.25, 0], th: -.72, ph: 1.33, fov: 44, hx: 3.75, hy: 3.9, sky: .16, sun: .6, rim: 1.5, exp: 1.1, sunAt: [-4, 9, -3], say: 'Press play, or hold down the black core' },
   panda: { bg: '#f0ae2c', flatBg: '#bdb7bb', at: [0, .15, .2], th: -.42, ph: 1.45, fov: 40, hx: 2.35, hy: 2.8, sky: .55, sun: 1.25, rim: 0, exp: 1.02, sunAt: [-2.6, 9, 4], say: 'Grab him anywhere and pull. He chimes.' },
   both: { bg: '#3d1530', at: [1.2, 2, 0], th: -1.57, ph: 1.4, fov: 44, hx: 3.6, hy: 4.2, sky: .07, sun: .16, rim: .5, exp: 1.15, sunAt: [-4, 9, -3], say: 'Press Show and watch him' } };
 const col = {}; for (const k in VIEW) col[k] = { bg: new THREE.Color(VIEW[k].bg), flat: new THREE.Color(VIEW[k].flatBg || VIEW[k].bg) }; const SUN0 = new THREE.Color('#fff1e6');
@@ -329,7 +334,7 @@ const sph = new THREE.Spherical(), tmp = new THREE.Vector3(); let fly = null;
 const angles = () => sph.setFromVector3(tmp.copy(camera.position).sub(controls.target));
 function go(theta, phi, r, to, secs, free = true) { angles(); let d = (theta - sph.theta) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; fly = { a: sph.clone(), th: sph.theta + d, phi, r, from: controls.target.clone(), to: new THREE.Vector3(...to), t: 0, secs: calm ? .01 : secs, free }; }
 controls.addEventListener('start', () => { idle = 0; if (show_) setShow(false); if (fly && fly.free) fly = null; quiet(); });
-let sayT = 0; const say = t => { $('say').textContent = t; $('say').classList.remove('gone'); clearTimeout(sayT); sayT = setTimeout(quiet, 1400); };
+let sayT = 0, greet = ''; const say = (t, ms = 1600) => { $('say').textContent = t; $('say').classList.remove('gone'); clearTimeout(sayT); sayT = setTimeout(quiet, ms); };
 const quiet = () => $('say').classList.add('gone');
 const inC = () => view !== 'panda', inP = () => view !== 'citadel';
 
@@ -342,17 +347,19 @@ function setCam(i, secs = 1.4) { cam = i % CAMS.length; const p = pose(cam); len
 function director(bar) { const b = (bar - 1) % 8;
   if (b % 2 === 0) { const i = [0, 2, 1, b === 6 && bar > 8 ? 4 : 0][b / 2], p = pose(i), s = b % 4 ? -1 : 1; cam = i; lens = p.fov; if (!calm) { camera.fov = lens; camera.updateProjectionMatrix(); } controls.maxPolarAngle = 1.95; controls.target.set(...p.at); if (!calm) camera.position.setFromSphericalCoords(p.r * 1.1, p.ph, p.th - .2 * s).add(controls.target); go(p.th + .2 * s, p.ph, p.r * .97, p.at, 4.2); }
   if (b === 5) toss(); if (b === 6) doErupt(); if (b === 0 && bar > 1) { nextSkin(); remix(); } }
-function setShow(v) { show_ = v; document.body.classList.toggle('show', v); $('show').textContent = v ? 'End show' : 'Show'; $('show').setAttribute('aria-pressed', v); if (v) { quiet(); setPlay(true); } }
-function remix() { S.len = [.15, .17, .19, .21][Math.random() * 4 | 0]; beads.forEach((b, i) => { b.on = i % 6 === 0 || Math.random() < .58; b.s.kick(2); }); const T = [[0, -1, -1, 2, -1, 1, 3, -1, -1, 2, -1, -1], [2, -1, 1, 0, -1, -1, 2, -1, 3, 4, -1, -1], [3, -1, -1, -1, -1, 2, 1, -1, -1, 0, -1, -1], [0, -1, 1, 2, -1, -1, 4, -1, 3, 2, -1, -1]]; S.tune = T[Math.random() * 4 | 0]; ROUND.splice(0, 8, ...[[0, 1, 2, 3, 0, 5, 4, 3], [0, 3, 1, 4, 0, 3, 5, 4], [2, 3, 0, 1, 2, 4, 5, 3], [5, 3, 2, 0, 5, 1, 0, 4]][Math.random() * 4 | 0]); }
+function setShow(v) { show_ = v; document.body.classList.toggle('show', v); label('show', v ? 'End' : 'Show', v); shut(); if (v) { quiet(); setPlay(true); } }
+function setSpeed(v) { v = Math.max(70, Math.min(170, Math.round(v) || 118)); S.len = 20 / v; if (A.delay) A.delay.delayTime.setTargetAtTime(Math.min(.95, S.len * 3), A.ctx.currentTime, .05); $('speed').value = v; $('bpm').textContent = v; }
+function setTune(a, b) { S.tune_ = a; S.tune = TUNES[a]; S.round_ = b; }
+function remix() { setSpeed([95, 105, 118, 133][Math.random() * 4 | 0]); beads.forEach((b, i) => { b.on = i % 6 === 0 || Math.random() < .58; b.s.kick(2); }); setTune(Math.random() * 4 | 0, Math.random() * 4 | 0); keep(); }
 function doErupt() { if (!up) setUp(true); if (erupt) return; setApart(false); erupt = .0001; if (A.ctx) { const n = A.ctx.currentTime; A.boom(n, 1, .5, 60, 240); A.boom(n + .9, 3, .9, 1800, 70); A.tone(70, { f2: 26, t: 2.4, v: .6, when: n + .9 }); } }
 
-function setUp(v, secs) { up = v; riseTo = v ? 1 : 0; idle = 0; document.body.classList.toggle('up', v); $('flat').textContent = v ? 'Back to paper' : 'Pop it out'; if (!v) { setApart(false); setPlay(false); smash = 0; wave = 0; flip = 0; erupt = 0; }
+function setUp(v, secs) { up = v; riseTo = v ? 1 : 0; idle = 0; document.body.classList.toggle('up', v); document.body.classList.toggle('flat', !v); shut(); if (!v) { setApart(false); setPlay(false); smash = 0; wave = 0; flip = 0; erupt = 0; }
   const o = VIEW[view]; lens = v ? o.fov : 32; if (v) go(o.th, o.ph, fit(false), o.at, secs || 2); else go(0, view === 'panda' ? Math.PI / 2 : .001, fit(true), view === 'panda' ? [0, 0, 0] : [.1, 0, 0], 1.5, false); }
-function setApart(v) { if (apart === v) return; apart = v; $('apart').setAttribute('aria-pressed', v); $('apart').textContent = v ? 'Put back' : 'Take apart'; units.forEach(u => { u.y.to = v ? LIFT[u.k] : 0; });
+function setApart(v) { if (apart === v) return; apart = v; label('apart', v ? 'Join' : 'Split', v); units.forEach(u => { u.y.to = v ? LIFT[u.k] : 0; });
   if (up) { const o = VIEW[view]; angles(); go(sph.theta, v ? 1.3 : o.ph, fit(false) * (v ? 1.15 : 1), v ? [0, 2, 0] : o.at, 1.3); } }
-function setPlay(v) { S.play = v; if (!v && show_) setShow(false); $('play').textContent = v ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', v); if (v) { S.step = S.bar = 0; S.hold = 0; S.chord = 0; S.q.length = 0; S.next = clock() + .08; } else S.q.length = 0; }
+function setPlay(v) { S.play = v; if (!v && show_) setShow(false); each('play', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the beat' : 'Play the beat'); }); if (v) { S.step = S.bar = 0; S.hold = 0; S.chord = 0; S.q.length = 0; S.next = clock() + .08; } else S.q.length = 0; }
 function show(v) {
-  if (v === view) return; const first = !view; view = v; document.body.dataset.view = v; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === v);
+  if (v === view) return; const first = !view; view = v; document.body.dataset.view = v; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === v); shut();
   cv.style.opacity = 0;
   setTimeout(() => {
     setApart(false); setPlay(false); smash = flip = wave = erupt = shake = 0; cam = 0; lens = camera.fov = v === 'both' ? VIEW.both.fov : 32; camera.updateProjectionMatrix(); controls.maxPolarAngle = 1.53; rise = 0; dirty = 3; grab = null; pull.forEach(p => { p.x = p.v = p.to = 0; });
@@ -361,7 +368,7 @@ function show(v) {
     pickP.forEach(m => { m.castShadow = v === 'panda'; }); if (renderer.getPixelRatio() !== cap()) { renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } rim.visible = v !== 'panda'; // unused lights cost pixels
     fly = null; const flatV = v === 'panda'; if (v === 'both') { controls.target.set(...VIEW.both.at); camera.position.setFromSphericalCoords(fit(false) * 1.25, .8, -2.1).add(controls.target); } else { controls.target.set(flatV ? 0 : .1, 0, 0); camera.position.copy(controls.target).add(flatV ? tmp.set(0, 0, fit(true)) : tmp.set(0, fit(true), .016)); }
     camera.lookAt(controls.target); controls.minAzimuthAngle = v === 'both' ? -2.7 : -Infinity; controls.maxAzimuthAngle = v === 'both' ? -.45 : Infinity;
-    up = false; document.body.classList.remove('up'); $('say').textContent = VIEW[v].say; $('say').classList.remove('gone'); cv.style.opacity = 1;
+    up = false; document.body.classList.remove('up', 'flat'); say(greet || VIEW[v].say, 6000); greet = ''; cv.style.opacity = 1;
     setTimeout(() => { if (view === v && !up) setUp(true, 2.3); }, calm || v === 'both' ? 0 : 650);
   }, first ? 0 : 230);
 }
@@ -371,33 +378,52 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.
 const aim = e => { const b = cv.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(ndc, camera); };
 document.addEventListener('pointerdown', e => { if (e.target !== cv) return; fingers.add(e.pointerId); idle = 0;
   if (fingers.size > 1) { down = null; letGo(); return; }
-  aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = .0001;
+  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = .0001;
   if (h && h.object.userData.n && up && rise > .9) { grab = { n: h.object.userData.n, p: h.point.clone(), id: e.pointerId }; G.uP.value.copy(h.point); plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }, true);
 document.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; aim(e); if (!ray.ray.intersectPlane(plane, hitP)) return; hitP.sub(grab.p); const l = hitP.length(), m = 2.1 * G.uS.value; hitP.multiplyScalar(l ? m * (1 - Math.exp(-l / m)) / l : 0); [hitP.x, hitP.y, hitP.z].forEach((v, i) => { pull[i].to = v; }); grab.l = l / G.uS.value; idle = 0;
   if (grab.l > .18) { const k = Math.min(11, Math.floor((grab.l - .18) * 5.5)); if (k !== grab.k) { A.wake(); grab.k = k; A.chime(scale(k), 0, .15); } mouthTo = Math.min(1.2, .35 + grab.l * .5); mouthT = .2; } if (l > .15) quiet(); }, true);
 function letGo() { if (!grab) return; const l = grab.l || 0; pull.forEach(p => { p.to = 0; }); if (l > .25) { wobble = Math.min(1.6, .5 + l * .5); A.wake(); const top = Math.min(11, grab.k || 0), n = A.ctx ? A.ctx.currentTime : 0; for (let i = 0; i < 4; i++) if (top - i * 2 >= 0) A.chime(scale(top - i * 2), n + i * .075, .12); P.head.rz.kick(pull[0].x * 2.5); P.earL.rz.kick(6); P.earR.rz.kick(-6); if (l > 1.9) toss(); } grab = null; }
-const end = e => { fingers.delete(e.pointerId); const d = down; down = null; hold = 0; letGo(); if (e.type === 'pointercancel' || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600 || !d.h) return;
+const end = e => { fingers.delete(e.pointerId); const d = down; down = null; hold = 0; letGo(); if (e.type === 'pointercancel' || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600) return; if (!d.h) { document.body.classList.remove('bare'); return; }
   A.wake(); quiet(); if (!up) { setUp(true); return; } const o = d.h.object.userData; if (o.n) poke(d.h, o.n); else tapC(d.h, o); };
 document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
 function poke(h, n) { G.uP.value.copy(h.point); G.uD.value.copy(ray.ray.direction); dent.kick(5.2); wobble = 1; if (S.play && view === 'both') S.sing = 2; mouthTo = .9; mouthT = .18; blink = 1; A.chime(scale(NOTE[n]), 0, .2); const side = pan.worldToLocal(hitP.copy(h.point)).x > P[n].x0 ? 1 : -1;
   if (n === 'leg') wave = 1.6; if (n === 'head' || n.startsWith('ear')) { P.head.ry.kick(side * -3.2); P.head.rz.kick(-side * 1.4); if (n !== 'head') P[n].rz.kick(9); } else { P.head.rx.kick(1.8); if (n.startsWith('foot')) P[n].rz.kick(3.4); if (n === 'belly' || n === 'band') { P.earL.rz.kick(5); P.earR.rz.kick(-5); P.leg.rz.kick(1.5); } } }
 function hitU(u, f) { u.glow = Math.max(u.glow, f); u.y.kick(2.1 * f); u.cores.forEach((q, i) => q.s.kick((u.k === 'gem' ? 2.4 : 3.4) * f * (1 - i * .15))); dirty = 30; }
 function tapC(h, o) { const u = o.u;
-  if (o.bead) { const b = o.bead; b.on = !b.on; b.s.kick(3.4); b.glow = 1; if (b.on || !S.play) A.tone(hz(CHORD[S.chord][b.no % 3] + 24), { t: .7, wet: true }); return; }
+  if (o.bead) { const b = o.bead; b.on = !b.on; b.s.kick(3.4); b.glow = 1; keep(); if (b.on || !S.play) A.tone(hz(CHORD[S.chord][b.no % 3] + 24), { t: .7, wet: true }); return; }
   if (u.k === 'gem') { S.chord = u.no; S.hold = 4; hitU(u, 1.1); if (!S.play) CHORD[u.no].forEach((m, i) => A.tone(hz(m + 12), { v: .11, t: 1.6, when: A.ctx ? A.ctx.currentTime + i * .05 : 0, wet: true })); }
-  else if (u.k === 'core') { if (S.play) S.drums = (S.drums + 1) % 3; A.tone(82, { f2: 41, t: 2, v: .5 }); waves.push({ x: u.c.x, z: u.c.z, t: time, f: 1.25, seen: new Set([u]) }); hitU(u, 1.2); return; }
+  else if (u.k === 'core') { if (S.play) { S.drums = (S.drums + 1) % 3; keep(); } A.tone(82, { f2: 41, t: 2, v: .5 }); waves.push({ x: u.c.x, z: u.c.z, t: time, f: 1.25, seen: new Set([u]) }); hitU(u, 1.2); return; }
   else { hitU(u, 1); A.tone(u.k === 'wall' ? 110 : 330, { t: 1.4, wet: true }); }
   waves.push({ x: u.c.x, z: u.c.z, t: time, f: .28, seen: new Set([u]) }); }
 const toss = () => { if (flip > 0 || !up) return; flip = .0001; if (A.ctx) for (let i = 0; i < 6; i++) A.chime(scale(i + 2), A.ctx.currentTime + i * .07, .1); };
 function doSmash() { if (!up) setUp(true); setApart(false); if (smash) return; smash = .0001; A.tone(90, { f2: 30, t: 1.6, v: .6 }); if (A.ctx) for (let i = 0; i < 5; i++) A.hat(A.ctx.currentTime + i * .035, .35);
   units.forEach(u => { const a = Math.atan2(u.c.z, u.c.x - .2), s = u.k === 'core' ? .4 : 1.1 + Math.random() * 1.1; u.vel.set(Math.cos(a) * s, 4.2 + Math.random() * 2.6, Math.sin(a) * s); u.spin.set(Math.random() - .5, (Math.random() - .5) * .6, Math.random() - .5).multiplyScalar(5.5); u.glow = 1.3; }); }
-const on = (id, f) => { $(id).onclick = () => { A.wake(); idle = 0; f(); }; };
+const on = (id, f) => each(id, b => { b.onclick = () => { A.wake(); idle = 0; f(); }; });
 const SKIN = ['Ink', 'Gold', 'Cosmos', 'Pearl'];
 on('flat', () => setUp(!up)); on('play', () => { if (!up) setUp(true); setPlay(!S.play); }); on('apart', () => { if (!up) setUp(true); setApart(!apart); }); on('smash', doSmash);
-on('toss', toss); on('skin', nextSkin); on('cam', () => { if (show_) setShow(false); setCam(cam + 1); }); on('show', () => { if (!up) setUp(true); if (show_) setPlay(false); else setShow(true); }); on('remix', () => { remix(); if (!S.play) setPlay(true); }); on('erupt', doErupt);
-function nextSkin() { G.uSkin.value = (G.uSkin.value + 1) % 4; say(SKIN[G.uSkin.value] + ' skin'); document.body.dataset.skin = G.uSkin.value; for (const m of skins) m.envMap = G.uSkin.value === 1 ? envC : envP; if (!up) setUp(true); wobble = .7; G.uP.value.set(0, 0, 0).applyMatrix4(pan.matrixWorld); A.tone(520, { f2: 780, t: .4 }); }
-on('mute', () => { A.on = !A.on; $('mute').setAttribute('aria-pressed', A.on); });
-document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { A.wake(); show(b.dataset.go); }; });
+on('toss', toss); document.querySelectorAll('[data-skin-to]').forEach(b => { b.onclick = () => { A.wake(); idle = 0; setSkin(+b.dataset.skinTo); }; }); on('cam', () => { if (show_) setShow(false); setCam(cam + 1); }); on('show', () => { if (!up) setUp(true); if (show_) setPlay(false); else setShow(true); }); on('remix', () => { remix(); if (!S.play) setPlay(true); }); on('erupt', doErupt);
+function nextSkin() { setSkin((G.uSkin.value + 1) % 4); }
+function setSkin(k, silent) { G.uSkin.value = k; document.body.dataset.skin = k; for (const m of skins) m.envMap = k === 1 ? envC : envP; document.querySelectorAll('[data-skin-to]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.skinTo === k)); keep(); if (silent) return; if (!up) setUp(true); wobble = .7; G.uP.value.set(0, 0, 0).applyMatrix4(pan.matrixWorld); A.chime(scale(k * 2 + 3)); }
+const setSound = v => { A.on = v; document.body.classList.toggle('muted', !v); each('mute', b => { b.setAttribute('aria-label', v ? 'Turn sound off' : 'Turn sound on'); }); keep(); };
+on('mute', () => setSound(!A.on));
+
+// ================= panel, saving, sharing
+const open = v => { document.body.classList.toggle('panel', v); $('panel').inert = !v; each('more', b => b.setAttribute('aria-expanded', v)); };
+function shut() { open(false); }
+on('more', () => open(!document.body.classList.contains('panel')));
+on('hide', () => { shut(); say('Tap the background to bring the buttons back', 2200); document.body.classList.add('bare'); });
+$('speed').oninput = e => { setSpeed(+e.target.value); keep(); };
+// A beat is one short word, such as b-b6d-013-118-0: beads, then melody, chords and drums, then speed, then skin
+const pack = () => ['b', beads.reduce((n, b, i) => n + (b.on ? 1 << i : 0), 0).toString(16).padStart(3, '0'), '' + S.tune_ + S.round_ + S.drums, bpm(), G.uSkin.value].join('-');
+function unpack(t) { const m = /^#?b-([0-9a-f]{3})-([0-3])([0-3])([0-2])-(\d{2,3})-([0-3])$/.exec(t || ''); if (!m) return false; const n = parseInt(m[1], 16); beads.forEach((b, i) => { b.on = !!(n >> i & 1); }); setTune(+m[2], +m[3]); S.drums = +m[4]; setSpeed(+m[5]); setSkin(+m[6], true); return true; }
+let ready = false; const KEY = 'ink-toys';
+function keep() { if (ready) try { localStorage.setItem(KEY, JSON.stringify({ beat: pack(), sound: A.on, view })); } catch (e) {} }
+const HOME = 'https://anxadd.github.io/ink-toys/', hosted = /github\.io$|^localhost$|^127\./.test(location.hostname);
+on('share', async () => { const url = (hosted ? location.origin + location.pathname : HOME) + '#' + pack(); shut();
+  try { await navigator.clipboard.writeText(url); say('Link copied. Whoever opens it hears this beat.', 3200); } catch (e) { $('link').value = url; document.body.classList.add('manual'); open(true); $('link').focus(); $('link').select(); } });
+addEventListener('hashchange', () => { if (unpack(location.hash)) { greet = 'New beat loaded. Press play.'; if (view === 'both') { setPlay(false); say(greet, 5000); greet = ''; } else show('both'); } });
+document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { A.wake(); show(b.dataset.go); keep(); }; });
+addEventListener('keydown', e => { if (e.target.closest && e.target.closest('button,input') || e.ctrlKey || e.metaKey || e.altKey) { if (e.key === 'Escape') shut(); return; } const k = e.key.toLowerCase(); if (k === ' ' && view !== 'panda') { e.preventDefault(); A.wake(); if (!up) setUp(true); setPlay(!S.play); } else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'escape') { document.body.classList.remove('bare'); shut(); } else if ('123'.includes(k)) show(['citadel', 'panda', 'both'][k - 1]); });
 cv.onkeydown = e => { const d = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (d) { e.preventDefault(); angles(); go(sph.theta + d, sph.phi, sph.radius, controls.target.toArray(), .2); } };
 
 // ================= every frame
@@ -451,9 +477,9 @@ function pandaStep(dt, e) {
   G.uZ.value = e; G.uA.value = dent.step(dt); wobble *= Math.exp(-dt * 3.2); G.uW.value = wobble * .035; G.uT.value = time; const nap = view === 'panda' && !calm && idle > 14 ? clamp01((idle - 14) / 2) : 0;
   G.uBlink.value = Math.max(nap, Math.sin(Math.min(1, blink) * Math.PI)); G.uB.value = calm ? 0 : Math.sin(time * lerp(1.7, 1, nap)) * lerp(.012, .03, nap); pull.forEach((p, i) => { if (grab) { p.x += (p.to - p.x) * Math.min(1, dt * 22); p.v = 0; } else p.step(dt); }); G.uPull.value.set(pull[0].x, pull[1].x, pull[2].x);
   const puff = Math.max(.02, e * (1 + (up ? Math.sin(clamp01(rise) * Math.PI) * .22 : 0)));
-  if (wave > 0) { wave -= dt; P.leg.rz.to = Math.sin((2.4 - wave) * 9) * .1; } else P.leg.rz.to = S.play && inC() ? Math.sin(time * 6.2832 / (S.len * 6)) * .1 : 0; P.arm.rz.to = S.play && inC() ? Math.max(0, Math.sin(time * 6.2832 / (S.len * 12))) * .07 : 0;
+  if (wave > 0) { wave -= dt; P.leg.rz.to = Math.sin((2.4 - wave) * 9) * .1; } else P.leg.rz.to = S.play && inC() ? Math.sin(S.ph * 6.2832 / 6) * .1 : 0; P.arm.rz.to = S.play && inC() ? Math.max(0, Math.sin(S.ph * 6.2832 / 12)) * .07 : 0;
   let lift = 0, turn = 0; if (flip) { flip += dt / 1.15; if (flip >= 1) { flip = 0; hop.kick(-7); wobble = 1.5; P.earL.rz.kick(8); P.earR.rz.kick(-8); A.tone(150, { f2: 60, t: .4, v: .5 }); if (view === 'both') { waves.push({ x: 3, z: 0, t: time, f: 1.25, seen: new Set() }); } } else { lift = Math.sin(flip * Math.PI) * 1.9; turn = ease(flip) * Math.PI * 2; } }
-  const sq = Math.max(-.45, hop.step(dt)); body.scale.set(1 - sq * .35, 1 + sq * .6, 1); body.rotation.x = -turn; body.rotation.z = S.play && inC() && !calm ? Math.sin(time * 6.2832 / (S.len * 12)) * .035 : 0; body.position.set(0, lift + FLOOR * -sq * -.6 - (turn ? 0 : 0), 0);
+  const sq = Math.max(-.45, hop.step(dt)); body.scale.set(1 - sq * .35, 1 + sq * .6, 1); body.rotation.x = -turn; body.rotation.z = S.play && inC() && !calm ? Math.sin(S.ph * 6.2832 / 12) * .035 : 0; body.position.set(0, lift + FLOOR * -sq * -.6 - (turn ? 0 : 0), 0);
   angles(); const rel = sph.theta - pan.rotation.y, look = Math.abs(rel) < 2 ? rel : 0; P.head.ry.to = up && !nap ? Math.max(-.42, Math.min(.42, look * .45)) : 0; P.head.rx.to = nap * .75; P.head.rz.to = -nap * .5;
   for (const n in P) { const p = P[n], ear = n.startsWith('ear'); p.g.rotation.set(p.rx.step(dt) * .35 * e, p.ry.step(dt) * e, p.rz.step(dt) * (n === 'head' ? .35 : 1) * e); if (!ear) { p.g.scale.z = puff; p.g.position.z = p.z * puff + (1 - e) * (.01 + puff * .7); p.g.visible = rise > .004; } }
   if (view === 'both') body.scale.multiplyScalar(Math.max(.01, e));
@@ -463,7 +489,7 @@ function pandaStep(dt, e) {
 }
 let frames = 0;
 function step(dt) {
-  time += dt; idle += dt; frames++; rise += Math.sign(riseTo - rise) * Math.min(Math.abs(riseTo - rise), dt / (calm ? .01 : view === 'panda' ? 1.5 : 1.9)); const e = ease(rise), v = VIEW[view];
+  time += dt; S.ph += dt / S.len; idle += dt; frames++; rise += Math.sign(riseTo - rise) * Math.min(Math.abs(riseTo - rise), dt / (calm ? .01 : view === 'panda' ? 1.5 : 1.9)); const e = ease(rise), v = VIEW[view];
   // a flat page that nobody is touching costs nothing
   still = !up && rise === 0 && !fly ? still + dt : 0; if (still > 1.2) return;
   if (rise < 1 || !up) dirty = Math.max(dirty, 2);
@@ -487,6 +513,8 @@ let last = 0, slow = 0, seen = 0;
 function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const raw = (t - last) / 1000; last = t; if (raw > .5) return; step(Math.min(.05, raw || .016));
   if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225 && pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } slow = seen = 0; } } }
 window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; } };
-show('citadel');
+let was = {}; try { was = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const sent = unpack(location.hash); if (!sent) unpack(was.beat); if (!sent && !was.beat) { setSpeed(118); setSkin(0, true); } if (was.sound === false) setSound(false);
+if (sent) greet = 'Someone sent you a beat. Press play.'; show(sent ? 'both' : VIEW[was.view] ? was.view : 'citadel'); ready = true;
 renderer.compile(scene, camera); requestAnimationFrame(loop);
 }

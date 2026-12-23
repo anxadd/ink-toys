@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ink toys</title>
+<!--embed--><meta name="claude:search" content="Two small ink drawings turned into interactive 3D toys in one page: a glowing citadel on a moonlit lake that works as a twelve step music sequencer, and a squishy panda in a bamboo grove you can grab, stretch, toss and reskin. Together, the giant panda dances behind the citadel, lit by its coloured gems. Beats can be saved and shared as a link. A 3D toy, music box or viewer.">
+<!--/embed--><!--hosted--><meta name="description" content="Two pen drawings turned into 3D toys: a citadel that plays music and a panda you can stretch.">
+<meta property="og:type" content="website"><meta property="og:title" content="Ink toys"><meta property="og:description" content="Two pen drawings turned into 3D toys: a citadel that plays music and a panda you can stretch.">
+<meta property="og:url" content="https://anxadd.github.io/ink-toys/"><meta property="og:image" content="https://anxadd.github.io/ink-toys/app/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="app/manifest.webmanifest"><link rel="icon" href="app/icon-192.png"><link rel="apple-touch-icon" href="app/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ink toys">
+<!--/hosted--><meta name="theme-color" content="#1c0c1a">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:Figtree;font-weight:300 900;src:url(data:font/woff2;base64,{{font}}) format("woff2")}
+:root{color-scheme:dark;--glass:#1c0c1ae0;--on:#fff3ec;--dim:#fff3ecb0;--hot:#ff6a45;--hotink:#2a0c10;--t:max(12px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right))}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#c6bac2;color:var(--on);font:500 15px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;transition:opacity .2s}
+canvas:focus-visible{box-shadow:inset 0 0 0 3px var(--hot)}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+svg{width:22px;height:22px;display:block;flex:none}
+header,#dock,#panel,#say,#pop{position:fixed;transition:opacity .3s,transform .3s}
+header{top:var(--t);left:var(--l);right:var(--r);display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{display:flex;background:var(--glass);border-radius:24px;padding:4px;pointer-events:auto}
+.tabs button{min-height:44px;padding:0 15px;border-radius:20px;font-weight:600;color:var(--dim)}
+.tabs button[aria-pressed=true]{background:var(--on);color:#24101f}
+.pill.ic button{width:44px;height:44px;border-radius:20px;display:grid;place-items:center}
+.pill.ic [aria-expanded=true]{background:#fff3}
+.muted .loud,body:not(.muted) .quiet{display:none}
+#dock{left:50%;bottom:var(--b);transform:translateX(-50%);display:flex;align-items:center;background:var(--glass);border-radius:30px;padding:6px}
+#dock>button{width:66px;height:56px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:1;font-weight:600}
+#dock>button:active,.acts button:active{background:#fff2}
+#dock>button[aria-pressed=true]{color:#ffa588}
+#dock>.play{width:64px;height:64px;margin:-10px 4px;border-radius:50%;background:var(--hot);color:var(--hotink)!important}
+#dock>.play:active{background:#ff8a6b}
+.play svg{fill:currentColor;width:26px;height:26px}.play span{display:none}
+.play[aria-pressed=true] .go,.play[aria-pressed=false] .halt{display:none}
+.play .go{transform:translateX(2px)}
+.skins{display:flex;gap:2px}
+.skins button{width:44px;height:44px;display:grid;place-items:center}
+.skins button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--s);box-shadow:0 0 0 1px #fff5}
+.skins button[aria-pressed=true]::before{box-shadow:0 0 0 2px #1c0c1a,0 0 0 4.5px var(--on)}
+.skins :nth-child(1){--s:linear-gradient(115deg,#fffaf2 50%,#1c1118 50%)}.skins :nth-child(2){--s:linear-gradient(135deg,#fff0b0,#e39a22 45%,#7a3606)}.skins :nth-child(3){--s:radial-gradient(circle at 30% 30%,#5fd0ff,#d0389c 45%,#1d1250 80%)}.skins :nth-child(4){--s:linear-gradient(135deg,#fff,#cfc5d6 50%,#8d7f9b)}
+#dock .skins{padding:0 6px}
+#panel{right:var(--r);top:calc(var(--t) + 60px);width:min(300px,calc(100vw - 24px));max-height:calc(100% - var(--t) - var(--b) - 150px);overflow-y:auto;background:#1c0c1af2;border-radius:24px;padding:8px;opacity:0;transform:translateY(-8px);pointer-events:none}
+.panel #panel{opacity:1;transform:none;pointer-events:auto}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;width:100%;text-align:left;border-radius:16px}
+[hidden]{display:none!important}.row svg{color:var(--dim);width:20px;height:20px}button.row:active{background:#fff2}
+.row .skins{margin-left:auto;margin-right:-8px}
+.acts{display:flex;gap:6px;padding:4px}.acts button{flex:1;min-height:48px;border-radius:16px;background:#ffffff14;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+.speed{flex-wrap:wrap;padding-top:8px;gap:0 12px}.speed output{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{flex-basis:100%;width:100%;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#fff3}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#fff3}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--on)}input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--on)}
+#link{display:none;width:calc(100% - 16px);margin:4px 8px 8px;font:inherit;font-size:16px;color:var(--on);background:#ffffff14;border:0;border-radius:12px;padding:12px;-webkit-user-select:text;user-select:text}.manual #link{display:block}
+#say{left:16px;right:16px;bottom:calc(var(--b) + 88px);margin:0 auto;width:fit-content;max-width:min(420px,calc(100% - 32px));text-align:center;text-wrap:balance;background:var(--glass);border-radius:18px;padding:9px 16px;pointer-events:none}
+#say.gone{opacity:0;transform:translateY(6px)}
+#pop{left:50%;bottom:var(--b);transform:translateX(-50%);display:none;align-items:center;gap:10px;min-height:56px;padding:0 24px;border-radius:28px;background:var(--hot);color:var(--hotink);font-weight:700;font-size:16px;white-space:nowrap}
+.flat #pop{display:flex}.flat #dock,.flat #say{display:none!important}
+[data-view=citadel] #dock>:not(.c),[data-view=panda] #dock>:not(.p),[data-view=both] #dock>:not(.b),[data-view=citadel] #panel .pb,[data-view=both] #panel .solo,[data-view=panda] #panel .cb,[data-view=panda] #panel .p0{display:none}
+[data-view=citadel] #panel .b1,[data-view=panda] #panel .b1{display:none}
+.bare header,.bare #dock,.bare #pop,.show header{opacity:0;pointer-events:none;visibility:hidden}
+.show #dock>:not([data-do=show]){display:none}
+@media (max-width:374px){.tabs button{padding:0 11px}#dock>button{width:60px}}
+@media (max-width:345px){#dock>button{width:54px}#dock>.play{margin:-10px 2px}#dock .skins{padding:0}#dock .skins button{width:42px}}
+@media (max-height:430px){#dock{padding:3px}#dock>button{height:48px}#dock>.play{width:54px;height:54px;margin:-4px 4px}#say{bottom:calc(var(--b) + 66px)}#panel{max-height:calc(100% - var(--t) - var(--b) - 64px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body data-view="citadel" data-skin="0">
+<canvas id="c" tabindex="0" aria-label="A 3D toy made from an ink drawing. Drag to turn it."></canvas>
+<header><div class="pill tabs"><button data-go="citadel" aria-pressed="true">Citadel</button><button data-go="panda" aria-pressed="false">Panda</button><button data-go="both" aria-pressed="false">Together</button></div>
+<div class="pill ic"><button data-do="mute" aria-label="Turn sound off"><span class="loud">{{icon volume-2}}</span><span class="quiet">{{icon volume-x}}</span></button><button data-do="more" aria-label="More" aria-expanded="false">{{icon sliders-horizontal}}</button></div></header>
+<p id="say" role="status">Loading</p>
+<div id="panel" inert>
+<div class="acts b1"><button data-do="smash">{{icon bomb}}<span>Smash</span></button><button data-do="toss">{{icon undo-2}}<span>Toss</span></button></div>
+<div class="row pb p0"><span>Skin</span><div class="skins" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div></div>
+<label class="row speed cb" for="speed"><span>Speed</span><output id="bpm" for="speed">118</output><input id="speed" type="range" min="70" max="170" value="118"></label>
+<button class="row cb" data-do="share">{{icon link}}<span>Copy a link to this beat</span></button><input id="link" readonly aria-label="Link to this beat">
+<button class="row" data-do="hide">{{icon eye-off}}<span>Hide the buttons</span></button>
+<button class="row solo p0" data-do="flat">{{icon file}}<span>Back to paper</span></button>
+<!--hosted--><button class="row" id="install" hidden>{{icon download}}<span>Install as an app</span></button><!--/hosted-->
+</div>
+<div id="dock"><button data-do="show" class="b" aria-pressed="false">{{icon clapperboard}}<span>Show</span></button><button data-do="remix" class="c b">{{icon shuffle}}<span>Remix</span></button><button data-do="erupt" class="c">{{icon flame}}<span>Erupt</span></button><button data-do="play" class="play c b" aria-pressed="false" aria-label="Play the beat"><i class="go">{{icon play}}</i><i class="halt">{{icon square}}</i></button><button data-do="erupt" class="b">{{icon flame}}<span>Erupt</span></button><button data-do="smash" class="c">{{icon bomb}}<span>Smash</span></button><button data-do="apart" class="c" aria-pressed="false">{{icon layers}}<span>Split</span></button><button data-do="cam" class="b">{{icon video}}<span>Camera</span></button><button data-do="toss" class="p">{{icon undo-2}}<span>Toss</span></button><div class="skins p" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div><button data-do="flat" class="p">{{icon file}}<span>Paper</span></button></div>
+<button id="pop" data-do="flat">{{icon rotate-3d}}<span>Pop it out</span></button>
+<!--embed--><script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<!--/embed-->{{libs}}<script>
+// Traced outlines, meshes and textures from the two drawings
+{{data}}
+</script>
+<script>
+{{app}}</script>
+<!--hosted--><script>
+{ // installing and offline use, only where the page is really hosted
+const b = document.getElementById('install'), say = document.getElementById('say'); let ask = null;
+const alone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; }); addEventListener('appinstalled', () => { b.hidden = true; });
+const ios = /iPhone|iPad/.test(navigator.userAgent); if (ios && !alone) b.hidden = false;
+b.onclick = () => { if (ask) { ask.prompt(); ask = null; b.hidden = true; } else { say.textContent = 'In Safari, tap Share, then Add to Home Screen'; say.classList.remove('gone'); setTimeout(() => say.classList.add('gone'), 5000); } };
+}
+</script>
+<!--/hosted--></body></html>
