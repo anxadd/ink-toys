@@ -183,8 +183,8 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   await shot(page, 'link-together');
   check(page.errors.length === 0, 'link: no errors');
   // a new link pasted into the same tab
-  await page.evaluate(() => { location.hash = 'b-fff-000-090-1'; }); await wait(800);
-  check((await st(page)).pack === 'b-fff-000-090-1', 'link: a second link in the same tab loads');
+  await page.evaluate(() => { location.hash = 'b-fff-000-95-1'; }); await wait(800);
+  check((await st(page)).pack === 'b-fff-000-95-1', 'link: a second link in the same tab loads');
   await page.context().close();
   for (const bad of ['b-zzz-999-1-9', 'b-fff-339-120-0', 'garbage%20%3Cscript%3E', 'b-fff-000-9999-0']) {
     const p = await open(b, srv.url + '#' + bad, PHONE, 'bad');
@@ -280,6 +280,7 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   const a0 = await turn(page);
   await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await wait(700);
   const a1 = await turn(page);
+  console.log('INFO arrows', a0, a1, await ev(page, () => JSON.stringify({ up: __ink.up, fly: !!__ink.fly, focus: document.activeElement && (document.activeElement.dataset.do || document.activeElement.tagName), cam: __ink.camera.position.toArray().map(v => +v.toFixed(2)) })));
   check(Math.abs(a1 - a0) > 0.15, `laptop: arrow keys turn the view (${(a1 - a0).toFixed(2)})`);
   await page.keyboard.press(' '); await wait(400);
   check((await st(page)).play, 'laptop: space plays');

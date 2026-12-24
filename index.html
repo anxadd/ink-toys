@@ -1636,6 +1636,8 @@ function arrived(before) { if (before && before !== pack()) mine = before; mineR
 on('mine', () => { if (!mine) return; unpack(mine); mine = null; mineRow(); keep(); shut(); beads.forEach(b => b.s.kick(2)); say('Your own beat is back', 2200); });
 addEventListener('hashchange', () => { const before = pack(); if (unpack(location.hash)) { arrived(before); greet = mine ? 'New beat loaded. Yours is kept in the menu.' : 'New beat loaded. Press play.'; if (view === 'both') { setPlay(false); say(greet, 5000); greet = ''; } else show('both'); } });
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { A.wake(); show(b.dataset.go); keep(); }; });
+// after a mouse click or a tap a button lets go of the focus, so space and the other keys go back to the toy
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });
 const KEYS = { m: 'mute', r: 'remix', e: 'erupt', x: 'smash', s: 'apart', t: 'toss', c: 'cam', w: 'show', p: 'flat' };
 const press = id => { if (id === 'flat') { A.wake(); setUp(!up); return; } const b = [...document.querySelectorAll(`#dock [data-do=${id}], header [data-do=${id}]`)].find(b => b.getClientRects().length); if (b) b.click(); };
 addEventListener('keydown', e => { const t = e.target.closest ? e.target : document.body, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1739,7 +1741,7 @@ function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const
   if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225) lighter(); slow = seen = 0; } } }
 function lighter() { if (pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); } else if (mirrorOn) { mirrorOn = false; return; } else if (pr > .75 && W * Hh > 7e5) pr = .75; else return;
   renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); }
-window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; }, P, pickC, pickP, pack, controls, get view() { return view; }, get up() { return up; }, get rise() { return rise; }, get flip() { return flip; }, get grab() { return grab; }, get show() { return show_; }, get mirror() { return mirrorOn; } };
+window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; }, P, pickC, pickP, pack, controls, get view() { return view; }, get up() { return up; }, get rise() { return rise; }, get flip() { return flip; }, get grab() { return grab; }, get show() { return show_; }, get mirror() { return mirrorOn; }, get fly() { return fly; } };
 let was = {}; try { was = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 // The phone's back button and back swipe close what is open, one thing at a time, and only then leave the app.
 // `open()` lists how to close each thing that is open right now, the top one last. `watch` is where opening and closing shows.
