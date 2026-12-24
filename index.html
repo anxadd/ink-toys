@@ -1558,7 +1558,7 @@ function setApart(v) { if (apart === v) return; apart = v; label('apart', v ? 'J
   if (up) { const o = VIEW[view]; angles(); go(sph.theta, v ? 1.3 : o.ph, fit(false) * (v ? 1.15 : 1), v ? [0, 2, 0] : o.at, 1.3); } }
 function setPlay(v) { S.play = v; if (!v && show_) setShow(false); each('play', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the beat' : 'Play the beat'); }); if (v) { S.step = S.bar = 0; S.hold = 0; S.chord = 0; S.q.length = 0; S.next = clock() + .08; } else S.q.length = 0; }
 function show(v) {
-  if (v === view) return; const first = !view; view = v; document.body.dataset.view = v; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === v); shut();
+  if (v === view) return; const first = !view; view = v; { const k = trail.indexOf(v); if (k < 0) trail.push(v); else trail.length = k + 1; } document.body.dataset.view = v; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === v); shut();
   cv.style.opacity = 0;
   setTimeout(() => {
     setApart(false); setPlay(false); smash = flip = wave = erupt = shake = 0; cam = 0; lens = camera.fov = v === 'both' ? VIEW.both.fov : 32; camera.updateProjectionMatrix(); controls.maxPolarAngle = 1.53; rise = 0; dirty = 3; grab = null; pull.forEach(p => { p.x = p.v = p.to = 0; });
@@ -1713,6 +1713,25 @@ function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const
   if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225 && pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } slow = seen = 0; } } }
 window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; } };
 let was = {}; try { was = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+// The phone's back button and back swipe close what is open, one thing at a time, and only then leave the app.
+// `open()` lists how to close each thing that is open right now, the top one last. `watch` is where opening and closing shows.
+// Each open thing holds one step of the browser's history; a step whose thing was closed another way is walked over.
+function backButton(open, watch = []) {
+  const steps = () => history.state?.back || 0; let busy = 0, timer = 0;
+  const sync = () => {
+    clearTimeout(timer); if (busy) return; const want = open().length; let have = steps();
+    while (have < want) history.pushState({ back: ++have }, '');
+    if (have > want) { busy = setTimeout(() => { busy = 0; sync(); }, 500); history.go(want - have); }
+  };
+  const soon = ms => { clearTimeout(timer); timer = setTimeout(sync, ms); };
+  history.scrollRestoration = 'manual';
+  addEventListener('popstate', () => { if (busy) { clearTimeout(busy); busy = 0; return soon(0); } for (const shut of open().slice(steps()).reverse()) shut(); soon(120); });
+  const seen = new MutationObserver(() => soon(40)); for (const n of watch) if (n) seen.observe(n, { attributes: true, childList: true, attributeFilter: ['hidden', 'class', 'open', 'data-mode'] });
+  soon(0); return () => soon(40);
+}
+// The two drawings and the scene with both are pages, so back goes to the one before
+const trail = [];
+backButton(() => [...trail.slice(1).map(() => () => { trail.pop(); show(trail.at(-1)); keep(); }), show_ && (() => setShow(false)), document.body.classList.contains('bare') && (() => document.body.classList.remove('bare')), document.body.classList.contains('panel') && shut].filter(Boolean), [document.body]);
 const sent = unpack(location.hash); if (!sent) unpack(was.beat); if (!sent && !was.beat) { setSpeed(118); setSkin(0, true); } if (was.sound === false) setSound(false);
 if (sent) greet = 'Someone sent you a beat. Press play.'; show(sent ? 'both' : VIEW[was.view] ? was.view : 'citadel'); ready = true;
 renderer.compile(scene, camera); requestAnimationFrame(loop);
