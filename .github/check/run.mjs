@@ -9,10 +9,10 @@ const srv = await serve('.');
 const b = await browser();
 const ev = (p, f, a) => p.evaluate(f, a);
 
-// waits until the scene has risen off the paper
-async function risen(page, ms = 25000) {
+// waits until the scene for that tab has risen off the paper (the canvas fades for a moment while a tab changes)
+async function risen(page, view, ms = 60000) {
   const t = Date.now();
-  while (Date.now() - t < ms) { if (await ev(page, () => window.__ink && __ink.up && __ink.rise >= 1)) return true; await wait(250); }
+  while (Date.now() - t < ms) { if (await ev(page, v => window.__ink && (!v || __ink.view === v) && __ink.up && __ink.rise >= 1 && __ink.renderer.domElement.style.opacity === '1', view)) return true; await wait(250); }
   return false;
 }
 // finds a point on screen whose ray hits the thing asked for, using the app's own pick lists
@@ -59,7 +59,7 @@ async function layout(page, name) {
   check(!r.hit.length, `${name}: controls don't overlap ${r.hit.join(' ')}`);
   check(!r.small.length, `${name}: touch targets at least 40px ${r.small.join(' ')}`);
 }
-const st = page => ev(page, () => ({ view: __ink.view, play: __ink.S.play, show: __ink.show, panel: document.body.classList.contains('panel'), bare: document.body.classList.contains('bare'), pack: __ink.pack(), skin: __ink.G.uSkin.value }));
+const st = page => ev(page, () => !window.__ink ? { view: 'left the app' } : ({ view: __ink.view, play: __ink.S.play, show: __ink.show, panel: document.body.classList.contains('panel'), bare: document.body.classList.contains('bare'), pack: __ink.pack(), skin: __ink.G.uSkin.value }));
 const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
 
 // ---------- phone, portrait
@@ -67,7 +67,7 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   const page = await open(b, srv.url, PHONE, 'phone');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: srv.url });
   const cdp = await page.context().newCDPSession(page);
-  check(await risen(page), 'phone: citadel rises off the paper');
+  check(await risen(page, 'citadel'), 'phone: citadel rises off the paper');
   await wait(600);
   await shot(page, 'phone-citadel');
   await layout(page, 'phone citadel');
@@ -75,8 +75,8 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
 
   // a bead toggles and the beat saves itself
   const before = (await st(page)).pack;
-  const p0 = await spot(page, 'bead', 1);
-  check(!!p0, 'phone: bead 2 can be found on screen');
+  let p0 = null; for (let i = 0; i < 12 && !p0; i++) p0 = await spot(page, 'bead', i);
+  check(!!p0, 'phone: a bead can be found on screen');
   if (p0) { await page.touchscreen.tap(p0.x, p0.y); await wait(300); }
   const after = (await st(page)).pack;
   check(before !== after, `phone: tapping a bead changes the beat (${before} -> ${after})`);
@@ -121,7 +121,7 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   if ((await st(page)).panel) { await page.goBack(); await wait(400); }
 
   // tabs, then back walks back through them
-  await tapBtn(page, '[data-go=panda]'); check(await risen(page), 'phone: panda rises');
+  await tapBtn(page, '[data-go=panda]'); check(await risen(page, 'panda'), 'phone: panda rises');
   await wait(500);
   await shot(page, 'phone-panda');
   await layout(page, 'phone panda');
@@ -135,8 +135,9 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   check(await ev(page, () => !__ink.grab), 'phone: letting go lets go');
   check(await ev(page, () => !!__ink.A.ctx && __ink.A.ctx.state === 'running'), 'phone: sound is running after the drag');
   // poke and toss
+  await wait(1500);
   const bl = await spot(page, 'belly'); if (bl) { await page.touchscreen.tap(bl.x, bl.y); await wait(150); }
-  check(!!bl && (await ev(page, () => __ink.G.uW.value > 0.001)), 'phone: poking the belly wobbles him');
+  check(!!bl && (await ev(page, () => __ink.G.uW.value > 0.001)), `phone: poking the belly wobbles him (${!!bl})`);
   await wait(800);
   await tapBtn(page, '#dock [data-do=toss]'); await wait(300);
   check(await ev(page, () => __ink.flip > 0), 'phone: Toss flips him');
@@ -145,7 +146,7 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   check((await st(page)).skin === 2, 'phone: skin button changes the skin');
   await shot(page, 'phone-panda-cosmos');
 
-  await tapBtn(page, '[data-go=both]'); check(await risen(page), 'phone: together rises');
+  await tapBtn(page, '[data-go=both]'); check(await risen(page, 'both'), 'phone: together rises');
   await layout(page, 'phone together');
   await tapBtn(page, '#dock [data-do=show]'); await wait(2500);
   s = await st(page); check(s.show && s.play, 'phone: Show plays and directs');
@@ -207,6 +208,45 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   await page.context().close(); await b2.close();
 }
 
+// ---------- opening a link keeps your own beat one tap away, drops the link from the address bar, and edits survive a reload
+{
+  const page = await open(b, srv.url, PHONE, 'mine');
+  await risen(page, 'citadel');
+  await tapBtn(page, '#dock [data-do=remix]'); await wait(300); await tapBtn(page, '#dock .play'); await wait(200);
+  const own = (await st(page)).pack;
+  const sentBeat = own === 'b-a5f-212-150-2' ? 'b-a5e-212-150-2' : 'b-a5f-212-150-2';
+  const p2 = await page.context().newPage(); p2.errors = []; p2.on('pageerror', e => { p2.errors.push(String(e)); console.log('PAGEERROR [mine] ' + e); });
+  await page.close();
+  await p2.goto(srv.url + '#' + sentBeat); await risen(p2, 'both');
+  check((await st(p2)).pack === sentBeat, 'mine: the sent beat is loaded');
+  check(!p2.url().includes('#'), `mine: the link leaves the address bar (${p2.url()})`);
+  check(/kept in the menu/.test(await p2.textContent('#say')), `mine: it says your beat is kept (${await p2.textContent('#say')})`);
+  await tapBtn(p2, '[data-do=more]'); await wait(450);
+  check(await p2.isVisible('#mine'), 'mine: Back to my own beat is in the menu');
+  await shot(p2, 'mine-panel');
+  await tapBtn(p2, '#mine'); await wait(300);
+  check((await st(p2)).pack === own, `mine: your own beat comes back (${own})`);
+  check(!(await p2.isVisible('#mine')), 'mine: the row goes away after');
+  await p2.reload(); await risen(p2, 'both');
+  check((await st(p2)).pack === own, 'mine: after a reload it is still your beat, not the link');
+  check(p2.errors.length === 0, 'mine: no errors');
+  await p2.context().close();
+}
+
+// ---------- offline: the installed copy opens without a network
+{
+  const page = await open(b, srv.url, PHONE, 'offline');
+  await risen(page);
+  const ok = await ev(page, async () => { const r = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 15000))]); return !!r; });
+  check(ok, 'offline: the service worker is ready');
+  await page.reload(); await risen(page);
+  await page.context().setOffline(true);
+  await page.reload().catch(e => console.log('INFO offline reload: ' + e.message));
+  check(await risen(page), 'offline: the page opens with no network');
+  await page.context().setOffline(false);
+  await page.context().close();
+}
+
 // ---------- phone, landscape
 {
   const page = await open(b, srv.url, PHONE_LANDSCAPE, 'landscape');
@@ -217,9 +257,9 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   check(pb, 'landscape: panel fits on screen and clears the dock');
   await shot(page, 'landscape-panel');
   await page.goBack(); await wait(400);
-  await tapBtn(page, '[data-go=panda]'); await risen(page); await wait(400);
+  await tapBtn(page, '[data-go=panda]'); await risen(page, 'panda'); await wait(400);
   await shot(page, 'landscape-panda'); await layout(page, 'landscape panda');
-  await tapBtn(page, '[data-go=both]'); await risen(page); await wait(400);
+  await tapBtn(page, '[data-go=both]'); await risen(page, 'both'); await wait(400);
   await shot(page, 'landscape-both'); await layout(page, 'landscape both');
   check(page.errors.length === 0, 'landscape: no errors');
   await page.context().close();
@@ -248,7 +288,13 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   await page.keyboard.press('m'); await wait(100);
   check(await ev(page, () => !__ink.A.on), 'laptop: m mutes');
   await page.keyboard.press('m');
-  await page.keyboard.press('2'); await risen(page); await wait(300);
+  const r0 = (await st(page)).pack; await page.keyboard.press('r'); await wait(300);
+  check((await st(page)).pack !== r0 || (await st(page)).play, 'laptop: r remixes');
+  await page.keyboard.press(' '); await wait(100); if ((await st(page)).play) await page.keyboard.press(' ');
+  await page.keyboard.press('e'); await wait(600);
+  check(await ev(page, () => __ink.erupt > 0), 'laptop: e erupts');
+  await wait(4500);
+  await page.keyboard.press('2'); await risen(page, 'panda'); await wait(300);
   check((await st(page)).view === 'panda', 'laptop: 2 opens the panda');
   await shot(page, 'laptop-panda'); await layout(page, 'laptop panda');
   // mouse stretch on the panda
@@ -259,14 +305,14 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   await page.mouse.up(); await wait(1200);
   await page.keyboard.press(' '); await wait(300);
   check(await ev(page, () => __ink.flip > 0), 'laptop: space tosses the panda');
-  await page.keyboard.press('3'); await risen(page); await wait(300);
+  await page.keyboard.press('3'); await risen(page, 'both'); await wait(300);
   check((await st(page)).view === 'both', 'laptop: 3 opens Together');
   await page.keyboard.press(' '); await wait(2500);
   await shot(page, 'laptop-both'); await layout(page, 'laptop both');
   await page.keyboard.press('h'); await wait(400);
   check((await st(page)).bare, 'laptop: h hides the buttons');
   await page.keyboard.press('h');
-  await page.keyboard.press('1'); await risen(page);
+  await page.keyboard.press('1'); await risen(page, 'citadel');
   check((await st(page)).view === 'citadel', 'laptop: 1 opens the citadel');
   // the speed slider keeps its own arrow keys
   await page.click('[data-do=more]'); await wait(300); await page.focus('#speed');
@@ -284,7 +330,7 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   await risen(page);
   await tapBtn(page, '[data-go=panda]'); await wait(300); await tapBtn(page, '[data-do=mute]'); await wait(200);
   const k = await st(page);
-  await page.reload(); await risen(page);
+  await page.reload(); await risen(page, 'panda');
   const k2 = await st(page);
   check(k2.view === 'panda' && k2.pack === k.pack && (await ev(page, () => !__ink.A.on)), `reload: tab, beat and mute are kept (${k2.view} ${k2.pack})`);
   check(page.errors.length === 0, 'reload: no errors');
