@@ -352,6 +352,8 @@ const turn = page => ev(page, () => { const p = __ink.camera.position, t = __ink
   await b3.close();
 }
 
+// ---------- tap sweep: every control tapped once on a phone, nothing else may happen
+await (await import('./taps.mjs')).default(b, srv.url);
 await b.close();
 srv.stop();
 done();
