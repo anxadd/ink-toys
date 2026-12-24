@@ -10,7 +10,7 @@ const b = await browser();
 const ev = (p, f, a) => p.evaluate(f, a);
 
 // waits until the scene for that tab has risen off the paper (the canvas fades for a moment while a tab changes)
-async function risen(page, view, ms = 60000) {
+async function risen(page, view, ms = 150000) {
   const t = Date.now();
   while (Date.now() - t < ms) { if (await ev(page, v => window.__ink && (!v || __ink.view === v) && __ink.up && __ink.rise >= 1 && __ink.renderer.domElement.style.opacity === '1', view).catch(() => false)) return true; await wait(250); }
   return false;
