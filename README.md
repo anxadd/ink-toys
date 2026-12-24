@@ -8,9 +8,9 @@ Two pen drawings turned into 3D toys you can play with in the browser.
 - **Panda**: grab him, stretch him, toss him. Each skin is a different time of day.
 - **Together**: he sits behind the citadel, lit by whatever it plays. Press Show.
 
-Beats save themselves, and the panel in the top right copies a link that opens with your exact beat.
+Beats save themselves, and the panel in the top right copies a link that opens with your exact beat. Opening someone's link keeps your own beat in that panel, under Back to my own beat.
 
-Keys: `space` plays, `1` `2` `3` switch tabs, arrows turn, `h` hides the buttons.
+Keys: `space` plays (tosses on the panda), `1` `2` `3` switch tabs, arrows turn and tilt, `h` hides the buttons, `m` sound. The buttons have their own letters, shown when you hover: `r` remix, `e` erupt, `x` smash, `s` split, `w` show, `c` camera, `t` toss, `p` paper.
 
 ## Running it
 
@@ -27,4 +27,5 @@ Edit the files in `src/`, then run `python3 build.py` to rebuild `index.html`.
 | `src/page.html` | markup and styles |
 | `src/icons/` | Lucide icons (ISC) |
 | `build.py` | puts it all into `index.html` |
+| `.github/check/` | a browser check that plays with every toy; it runs on GitHub for `claude/` branches only |
 | `vendor/` | three.js r147 (MIT), Figtree font (OFL) |

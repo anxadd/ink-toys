@@ -60,7 +60,7 @@ async function layout(page, name) {
   check(!r.small.length, `${name}: touch targets at least 40px ${r.small.join(' ')}`);
 }
 const st = page => ev(page, () => !window.__ink ? { view: 'left the app' } : ({ view: __ink.view, play: __ink.S.play, show: __ink.show, panel: document.body.classList.contains('panel'), bare: document.body.classList.contains('bare'), pack: __ink.pack(), skin: __ink.G.uSkin.value }));
-const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
+const turn = page => ev(page, () => { const p = __ink.camera.position, t = __ink.controls.target; return Math.atan2(p.x - t.x, p.z - t.z); });
 
 // ---------- phone, portrait
 {
@@ -279,6 +279,7 @@ const turn = page => ev(page, () => __ink.controls.getAzimuthalAngle());
   check(!(await st(page)).panel, 'laptop: Escape closes the panel');
   const a0 = await turn(page);
   await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await wait(700);
+  for (let i = 0; i < 20 && (await ev(page, () => !!__ink.fly)); i++) await wait(250); // a slow test machine draws few frames
   const a1 = await turn(page);
   console.log('INFO arrows', a0, a1, await ev(page, () => JSON.stringify({ up: __ink.up, fly: !!__ink.fly, focus: document.activeElement && (document.activeElement.dataset.do || document.activeElement.tagName), cam: __ink.camera.position.toArray().map(v => +v.toFixed(2)) })));
   check(Math.abs(a1 - a0) > 0.15, `laptop: arrow keys turn the view (${(a1 - a0).toFixed(2)})`);
