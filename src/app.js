@@ -286,6 +286,10 @@ const A = { on: true, ctx: null,
   // the panda's chime: a struck bar, like a celesta. In-tune overtones that fade faster than the note itself.
   chime(m, when = 0, v = .16) { if (!this.on || !this.ctx) return; const f = 440 * Math.pow(2, (m - 69) / 12); [[1, 1, 1.9], [2, .28, 1.1], [3, .16, .6], [6, .05, .18]].forEach(([k, a, t]) => this.tone(f * k, { v: v * a, t, when, wet: true })); } };
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+// Phones only let sound start inside a tap, so every touch, click or key wakes it until it is running.
+// That covers a first touch that turns the view instead of pressing something, and coming back to the app.
+for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { if (!A.ctx || A.ctx.state !== 'running') A.wake(); }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && A.ctx && A.ctx.state !== 'running') A.ctx.resume().catch(() => {}); });
 const CHORD = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62], [52, 55, 59], [50, 53, 57]];
 const S = { ph: 0, tune_: 0, round_: 0, on: 0, sing: 0, play: false, step: 0, next: 0, bar: 0, chord: 0, hold: 0, drums: 1, q: [], len: .17, tune: null };
 const TUNES = [[0, -1, -1, 2, -1, 1, 3, -1, -1, 2, -1, -1], [2, -1, 1, 0, -1, -1, 2, -1, 3, 4, -1, -1], [3, -1, -1, -1, -1, 2, 1, -1, -1, 0, -1, -1], [0, -1, 1, 2, -1, -1, 4, -1, 3, 2, -1, -1]]; S.tune = TUNES[0];
@@ -378,12 +382,16 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.
 const aim = e => { const b = cv.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(ndc, camera); };
 document.addEventListener('pointerdown', e => { if (e.target !== cv) return; fingers.add(e.pointerId); idle = 0;
   if (fingers.size > 1) { down = null; letGo(); return; }
-  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = .0001;
+  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = down.t;
   if (h && h.object.userData.n && up && rise > .9) { grab = { n: h.object.userData.n, p: h.point.clone(), id: e.pointerId }; G.uP.value.copy(h.point); plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }, true);
 document.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; aim(e); if (!ray.ray.intersectPlane(plane, hitP)) return; hitP.sub(grab.p); const l = hitP.length(), m = 2.1 * G.uS.value; hitP.multiplyScalar(l ? m * (1 - Math.exp(-l / m)) / l : 0); [hitP.x, hitP.y, hitP.z].forEach((v, i) => { pull[i].to = v; }); grab.l = l / G.uS.value; idle = 0;
   if (grab.l > .18) { const k = Math.min(11, Math.floor((grab.l - .18) * 5.5)); if (k !== grab.k) { A.wake(); grab.k = k; A.chime(scale(k), 0, .15); } mouthTo = Math.min(1.2, .35 + grab.l * .5); mouthT = .2; } if (l > .15) quiet(); }, true);
 function letGo() { if (!grab) return; const l = grab.l || 0; pull.forEach(p => { p.to = 0; }); if (l > .25) { wobble = Math.min(1.6, .5 + l * .5); A.wake(); const top = Math.min(11, grab.k || 0), n = A.ctx ? A.ctx.currentTime : 0; for (let i = 0; i < 4; i++) if (top - i * 2 >= 0) A.chime(scale(top - i * 2), n + i * .075, .12); P.head.rz.kick(pull[0].x * 2.5); P.earL.rz.kick(6); P.earR.rz.kick(-6); if (l > 1.9) toss(); } grab = null; }
-const end = e => { fingers.delete(e.pointerId); const d = down; down = null; hold = 0; letGo(); if (e.type === 'pointercancel' || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600) return; if (!d.h) { document.body.classList.remove('bare'); return; }
+const pickAt = (x, y) => { aim({ clientX: x, clientY: y }); return ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; };
+// a fingertip is wider than a bead, so a tap that lands just beside something counts as a tap on it
+const near = (x, y) => { for (const r of [10, 18]) for (let a = 0; a < 8; a++) { const h = pickAt(x + Math.cos(a * .785) * r, y + Math.sin(a * .785) * r); if (h) return h; } return null; };
+const end = e => { fingers.delete(e.pointerId); const d = down; down = null; hold = 0; letGo(); if (e.type === 'pointercancel' || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600) return;
+  if (!d.h && (!up || document.body.classList.contains('bare') || e.pointerType === 'mouse' || !(d.h = near(d.x, d.y)))) { document.body.classList.remove('bare'); return; }
   A.wake(); quiet(); if (!up) { setUp(true); return; } const o = d.h.object.userData; if (o.n) poke(d.h, o.n); else tapC(d.h, o); };
 document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
 function poke(h, n) { G.uP.value.copy(h.point); G.uD.value.copy(ray.ray.direction); dent.kick(5.2); wobble = 1; if (S.play && view === 'both') S.sing = 2; mouthTo = .9; mouthT = .18; blink = 1; A.chime(scale(NOTE[n]), 0, .2); const side = pan.worldToLocal(hitP.copy(h.point)).x > P[n].x0 ? 1 : -1;
@@ -408,7 +416,7 @@ const setSound = v => { A.on = v; document.body.classList.toggle('muted', !v); e
 on('mute', () => setSound(!A.on));
 
 // ================= panel, saving, sharing
-const open = v => { document.body.classList.toggle('panel', v); $('panel').inert = !v; each('more', b => b.setAttribute('aria-expanded', v)); };
+const open = v => { document.body.classList.toggle('panel', v); if (!v) document.body.classList.remove('manual'); $('panel').inert = !v; each('more', b => b.setAttribute('aria-expanded', v)); };
 function shut() { open(false); }
 on('more', () => open(!document.body.classList.contains('panel')));
 on('hide', () => { shut(); say('Tap the background to bring the buttons back', 2200); document.body.classList.add('bare'); });
@@ -417,14 +425,30 @@ $('speed').oninput = e => { setSpeed(+e.target.value); keep(); };
 const pack = () => ['b', beads.reduce((n, b, i) => n + (b.on ? 1 << i : 0), 0).toString(16).padStart(3, '0'), '' + S.tune_ + S.round_ + S.drums, bpm(), G.uSkin.value].join('-');
 function unpack(t) { const m = /^#?b-([0-9a-f]{3})-([0-3])([0-3])([0-2])-(\d{2,3})-([0-3])$/.exec(t || ''); if (!m) return false; const n = parseInt(m[1], 16); beads.forEach((b, i) => { b.on = !!(n >> i & 1); }); setTune(+m[2], +m[3]); S.drums = +m[4]; setSpeed(+m[5]); setSkin(+m[6], true); return true; }
 let ready = false; const KEY = 'ink-toys';
-function keep() { if (ready) try { localStorage.setItem(KEY, JSON.stringify({ beat: pack(), sound: A.on, view })); } catch (e) {} }
+function keep() { if (ready) try { localStorage.setItem(KEY, JSON.stringify({ beat: pack(), sound: A.on, view, mine })); } catch (e) {} }
 const HOME = 'https://anxadd.github.io/ink-toys/', hosted = /github\.io$|^localhost$|^127\./.test(location.hostname);
+const sheet_ = !!navigator.share && matchMedia('(pointer:coarse)').matches; if (sheet_) each('share', b => { b.lastElementChild.textContent = 'Send a link to this beat'; });
 on('share', async () => { const url = (hosted ? location.origin + location.pathname : HOME) + '#' + pack(); shut();
+  if (sheet_) try { await navigator.share({ title: 'Ink toys', url }); return; } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); say('Link copied. Whoever opens it hears this beat.', 3200); } catch (e) { $('link').value = url; document.body.classList.add('manual'); open(true); $('link').focus(); $('link').select(); } });
-addEventListener('hashchange', () => { if (unpack(location.hash)) { greet = 'New beat loaded. Press play.'; if (view === 'both') { setPlay(false); say(greet, 5000); greet = ''; } else show('both'); } });
+let mine = null; const mineRow = () => { $('mine').hidden = !mine; };
+// called with the beat that was there before a link replaced it
+function arrived(before) { if (before && before !== pack()) mine = before; mineRow(); try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} keep(); }
+on('mine', () => { if (!mine) return; unpack(mine); mine = null; mineRow(); keep(); shut(); beads.forEach(b => b.s.kick(2)); say('Your own beat is back', 2200); });
+addEventListener('hashchange', () => { const before = pack(); if (unpack(location.hash)) { arrived(before); greet = mine ? 'New beat loaded. Yours is kept in the menu.' : 'New beat loaded. Press play.'; if (view === 'both') { setPlay(false); say(greet, 5000); greet = ''; } else show('both'); } });
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { A.wake(); show(b.dataset.go); keep(); }; });
-addEventListener('keydown', e => { if (e.target.closest && e.target.closest('button,input') || e.ctrlKey || e.metaKey || e.altKey) { if (e.key === 'Escape') shut(); return; } const k = e.key.toLowerCase(); if (k === ' ' && view !== 'panda') { e.preventDefault(); A.wake(); if (!up) setUp(true); setPlay(!S.play); } else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'escape') { document.body.classList.remove('bare'); shut(); } else if ('123'.includes(k)) show(['citadel', 'panda', 'both'][k - 1]); });
-cv.onkeydown = e => { const d = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (d) { e.preventDefault(); angles(); go(sph.theta + d, sph.phi, sph.radius, controls.target.toArray(), .2); } };
+const KEYS = { m: 'mute', r: 'remix', e: 'erupt', x: 'smash', s: 'apart', t: 'toss', c: 'cam', w: 'show', p: 'flat' };
+const press = id => { if (id === 'flat') { A.wake(); setUp(!up); return; } const b = [...document.querySelectorAll(`#dock [data-do=${id}], header [data-do=${id}]`)].find(b => b.getClientRects().length); if (b) b.click(); };
+addEventListener('keydown', e => { const t = e.target.closest ? e.target : document.body, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'Escape') { document.body.classList.remove('bare'); shut(); return; }
+  if (t.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[k];
+  if (d) { e.preventDefault(); if (!up) return; idle = 0; if (show_) setShow(false); angles(); let th = sph.theta + d[0]; if (view === 'both') th = Math.max(-2.7, Math.min(-.45, th)); go(th, Math.max(.15, Math.min(controls.maxPolarAngle, sph.phi + d[1])), sph.radius, controls.target.toArray(), .25); return; }
+  if (t.closest('button') && (k === ' ' || k === 'Enter') || e.repeat) return; // the focused button's own press
+  if (k === ' ') { e.preventDefault(); press(show_ ? 'show' : view === 'panda' ? 'toss' : 'play'); }
+  else if (k === 'h') document.body.classList.toggle('bare');
+  else if ('123'.includes(k)) { show(['citadel', 'panda', 'both'][k - 1]); keep(); }
+  else if (KEYS[k]) press(KEYS[k]); });
 
 // ================= every frame
 function citadelStep(dt, e) {
@@ -463,7 +487,7 @@ function lampStep(e, eye = camera) { const both = view === 'both', m = eye.matri
     u && eye === camera && (u.beam += ((on ? 1 : 0) - u.beam) * .12); lp.applyMatrix4(m); q.set(lp.x, lp.y, lp.z, (u ? (S.play ? .03 : .55) + u.beam * 3.6 + u.glow * 1.5 : f * 3.4) * e); } }
 let blast = 0;
 function eruptStep(dt) {
-  if (hold && down) { hold += dt; shake = Math.max(shake, hold * .02); if (hold > .55) { hold = 0; down = null; quiet(); doErupt(); } }
+  if (hold && down) { const k = (performance.now() - hold) / 1000; shake = Math.max(shake, k * .02); if (k > .55) { hold = 0; down = null; quiet(); doErupt(); } }
   if (erupt) { const was = erupt; erupt += dt; if (erupt < .9) shake = erupt * .035; else { if (was < .9) { shake = .13; thump = 1; units.forEach(u => { if (u !== core) hitU(u, 1.2); }); if (view === 'both') { P.head.rx.kick(-6); P.earL.rz.kick(9); P.earR.rz.kick(-9); hop.kick(-3); mouthTo = 1.2; mouthT = 1.6; blinkAt = time + 2; } } if (erupt < 3.3) shake = Math.max(shake, .03); } if (erupt > 5) erupt = 0; }
   const f = erupt > .9 ? Math.min(1, (erupt - .9) * 9) * clamp01((3.9 - erupt) / 1.2) : erupt * .5; blast += (f - blast) * Math.min(1, dt * 14); shake *= Math.exp(-dt * 4);
   let make = erupt > .9 && erupt < 3.1 ? 6 : 0; const a = lava.a;
@@ -508,10 +532,14 @@ function step(dt) {
 const cap = () => Math.min(pr, view === 'both' ? 1.5 : view === 'citadel' ? 1.6 : 1.75);
 function size() { W = innerWidth || 1; Hh = innerHeight || 1; renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); camera.aspect = W / Hh; camera.updateProjectionMatrix(); still = 0; if (view && !fly) { tmp.copy(camera.position).sub(controls.target).setLength(fit(!up) * (apart ? 1.12 : 1)); camera.position.copy(controls.target).add(tmp); } }
 addEventListener('resize', size); size();
+cv.addEventListener('webglcontextrestored', () => { keep(); location.reload(); });
+cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press on the core is a hold, not a menu
 // if the phone can't keep up, drop resolution a notch rather than frames
 let last = 0, slow = 0, seen = 0;
 function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const raw = (t - last) / 1000; last = t; if (raw > .5) return; step(Math.min(.05, raw || .016));
-  if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225 && pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } slow = seen = 0; } } }
+  if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225) lighter(); slow = seen = 0; } } }
+function lighter() { if (pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); } else if (mirrorOn) { mirrorOn = false; return; } else if (pr > .75 && W * Hh > 7e5) pr = .75; else return;
+  renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); }
 window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; }, P, pickC, pickP, pack, controls, get view() { return view; }, get up() { return up; }, get rise() { return rise; }, get flip() { return flip; }, get grab() { return grab; }, get show() { return show_; }, get mirror() { return mirrorOn; } };
 let was = {}; try { was = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 // The phone's back button and back swipe close what is open, one thing at a time, and only then leave the app.
@@ -534,6 +562,8 @@ function backButton(open, watch = []) {
 const trail = [];
 backButton(() => [...trail.slice(1).map(() => () => { trail.pop(); show(trail.at(-1)); keep(); }), show_ && (() => setShow(false)), document.body.classList.contains('bare') && (() => document.body.classList.remove('bare')), document.body.classList.contains('panel') && shut].filter(Boolean), [document.body]);
 const sent = unpack(location.hash); if (!sent) unpack(was.beat); if (!sent && !was.beat) { setSpeed(118); setSkin(0, true); } if (was.sound === false) setSound(false);
-if (sent) greet = 'Someone sent you a beat. Press play.'; show(sent ? 'both' : VIEW[was.view] ? was.view : 'citadel'); ready = true;
+if (typeof was.mine === 'string' && /^b-/.test(was.mine)) mine = was.mine; mineRow();
+greet = sent ? 'Someone sent you a beat. Press play.' : ''; show(sent ? 'both' : VIEW[was.view] ? was.view : 'citadel'); ready = true;
+if (sent) { arrived(was.beat); if (mine && mine === was.beat) greet = 'Someone sent you a beat. Yours is kept in the menu.'; }
 renderer.compile(scene, camera); requestAnimationFrame(loop);
 }
