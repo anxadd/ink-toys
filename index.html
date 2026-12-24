@@ -1711,7 +1711,7 @@ addEventListener('resize', size); size();
 let last = 0, slow = 0, seen = 0;
 function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const raw = (t - last) / 1000; last = t; if (raw > .5) return; step(Math.min(.05, raw || .016));
   if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225 && pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } slow = seen = 0; } } }
-window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; } };
+window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; }, P, pickC, pickP, pack, controls, get view() { return view; }, get up() { return up; }, get rise() { return rise; }, get flip() { return flip; }, get grab() { return grab; }, get show() { return show_; }, get mirror() { return mirrorOn; } };
 let was = {}; try { was = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 // The phone's back button and back swipe close what is open, one thing at a time, and only then leave the app.
 // `open()` lists how to close each thing that is open right now, the top one last. `watch` is where opening and closing shows.
