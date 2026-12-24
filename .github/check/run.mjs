@@ -12,7 +12,7 @@ const ev = (p, f, a) => p.evaluate(f, a);
 // waits until the scene for that tab has risen off the paper (the canvas fades for a moment while a tab changes)
 async function risen(page, view, ms = 60000) {
   const t = Date.now();
-  while (Date.now() - t < ms) { if (await ev(page, v => window.__ink && (!v || __ink.view === v) && __ink.up && __ink.rise >= 1 && __ink.renderer.domElement.style.opacity === '1', view)) return true; await wait(250); }
+  while (Date.now() - t < ms) { if (await ev(page, v => window.__ink && (!v || __ink.view === v) && __ink.up && __ink.rise >= 1 && __ink.renderer.domElement.style.opacity === '1', view).catch(() => false)) return true; await wait(250); }
   return false;
 }
 // finds a point on screen whose ray hits the thing asked for, using the app's own pick lists
@@ -335,8 +335,21 @@ const turn = page => ev(page, () => { const p = __ink.camera.position, t = __ink
   await page.reload(); await risen(page, 'panda');
   const k2 = await st(page);
   check(k2.view === 'panda' && k2.pack === k.pack && (await ev(page, () => !__ink.A.on)), `reload: tab, beat and mute are kept (${k2.view} ${k2.pack})`);
+  // the phone throws away the graphics: the page comes back by itself, as it was
+  await ev(page, () => { const x = __ink.renderer.getContext().getExtension('WEBGL_lose_context'); window.__lost = 1; x.loseContext(); setTimeout(() => x.restoreContext(), 300); });
+  await wait(1500); await page.waitForLoadState('load').catch(() => {}); check(await risen(page, 'panda'), 'reload: a lost graphics context comes back');
+  check(await ev(page, () => !window.__lost && __ink.pack()) === k.pack, 'reload: and keeps the beat');
   check(page.errors.length === 0, 'reload: no errors');
   await page.context().close();
+}
+
+// ---------- a browser with no 3D says so instead of sitting on Loading
+{
+  const b3 = await chromium.launch({ args: ['--disable-3d-apis'] });
+  const page = await b3.newPage(); await page.goto(srv.url); await wait(2500);
+  const t = await page.textContent('#say');
+  check(/can.t draw the 3D/.test(t), `no 3D: it says so (${t})`);
+  await b3.close();
 }
 
 await b.close();

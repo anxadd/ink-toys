@@ -357,7 +357,7 @@ function setTune(a, b) { S.tune_ = a; S.tune = TUNES[a]; S.round_ = b; }
 function remix() { setSpeed([95, 105, 118, 133][Math.random() * 4 | 0]); beads.forEach((b, i) => { b.on = i % 6 === 0 || Math.random() < .58; b.s.kick(2); }); setTune(Math.random() * 4 | 0, Math.random() * 4 | 0); keep(); }
 function doErupt() { if (!up) setUp(true); if (erupt) return; setApart(false); erupt = .0001; if (A.ctx) { const n = A.ctx.currentTime; A.boom(n, 1, .5, 60, 240); A.boom(n + .9, 3, .9, 1800, 70); A.tone(70, { f2: 26, t: 2.4, v: .6, when: n + .9 }); } }
 
-function setUp(v, secs) { up = v; riseTo = v ? 1 : 0; idle = 0; document.body.classList.toggle('up', v); document.body.classList.toggle('flat', !v); shut(); if (!v) { setApart(false); setPlay(false); smash = 0; wave = 0; flip = 0; erupt = 0; }
+function setUp(v, secs, auto) { up = v; riseTo = v ? 1 : 0; idle = 0; document.body.classList.toggle('up', v); document.body.classList.toggle('flat', !v); if (!auto) shut(); // the rise after a tab change leaves a menu opened meanwhile alone if (!v) { setApart(false); setPlay(false); smash = 0; wave = 0; flip = 0; erupt = 0; }
   const o = VIEW[view]; lens = v ? o.fov : 32; if (v) go(o.th, o.ph, fit(false), o.at, secs || 2); else go(0, view === 'panda' ? Math.PI / 2 : .001, fit(true), view === 'panda' ? [0, 0, 0] : [.1, 0, 0], 1.5, false); }
 function setApart(v) { if (apart === v) return; apart = v; label('apart', v ? 'Join' : 'Split', v); units.forEach(u => { u.y.to = v ? LIFT[u.k] : 0; });
   if (up) { const o = VIEW[view]; angles(); go(sph.theta, v ? 1.3 : o.ph, fit(false) * (v ? 1.15 : 1), v ? [0, 2, 0] : o.at, 1.3); } }
@@ -373,7 +373,7 @@ function show(v) {
     fly = null; const flatV = v === 'panda'; if (v === 'both') { controls.target.set(...VIEW.both.at); camera.position.setFromSphericalCoords(fit(false) * 1.25, .8, -2.1).add(controls.target); } else { controls.target.set(flatV ? 0 : .1, 0, 0); camera.position.copy(controls.target).add(flatV ? tmp.set(0, 0, fit(true)) : tmp.set(0, fit(true), .016)); }
     camera.lookAt(controls.target); controls.minAzimuthAngle = v === 'both' ? -2.7 : -Infinity; controls.maxAzimuthAngle = v === 'both' ? -.45 : Infinity;
     up = false; document.body.classList.remove('up', 'flat'); say(greet || VIEW[v].say, 6000); greet = ''; cv.style.opacity = 1;
-    setTimeout(() => { if (view === v && !up) setUp(true, 2.3); }, calm || v === 'both' ? 0 : 650);
+    setTimeout(() => { if (view === v && !up) setUp(true, 2.3, true); }, calm || v === 'both' ? 0 : 650);
   }, first ? 0 : 230);
 }
 
@@ -419,7 +419,7 @@ on('mute', () => setSound(!A.on));
 const open = v => { document.body.classList.toggle('panel', v); if (!v) document.body.classList.remove('manual'); $('panel').inert = !v; each('more', b => b.setAttribute('aria-expanded', v)); };
 function shut() { open(false); }
 on('more', () => open(!document.body.classList.contains('panel')));
-on('hide', () => { shut(); say('Tap the background to bring the buttons back', 2200); document.body.classList.add('bare'); });
+on('hide', () => { shut(); say(matchMedia('(pointer:fine)').matches ? 'Click the background, or press H, to bring the buttons back' : 'Tap the background to bring the buttons back', 2600); document.body.classList.add('bare'); });
 $('speed').oninput = e => { setSpeed(+e.target.value); keep(); };
 // A beat is one short word, such as b-b6d-013-118-0: beads, then melody, chords and drums, then speed, then skin
 const pack = () => ['b', beads.reduce((n, b, i) => n + (b.on ? 1 << i : 0), 0).toString(16).padStart(3, '0'), '' + S.tune_ + S.round_ + S.drums, bpm(), G.uSkin.value].join('-');
