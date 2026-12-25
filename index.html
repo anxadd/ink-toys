@@ -1345,19 +1345,21 @@ const lp = new THREE.Vector3();
 const [, , BW, BH] = BUN.box, BS = .72, Q = U * BS, BCX = 345, BGY = 302, bun = new THREE.Group(), bbody = new THREE.Group(); bun.position.y = FLOOR; scene.add(bun); bun.add(bbody);
 const BL = new Uint8Array(BW * BH); { let o = 0; for (let i = 0; i < BUN.runs.length; i += 2) { BL.fill(BUN.runs[i], o, o + BUN.runs[i + 1]); o += BUN.runs[i + 1]; } }
 const btex = new THREE.TextureLoader().load(BUN.tex); btex.anisotropy = 8;
-const BG = { uRim: { value: 0 }, uClose: { value: 0 }, uE0: { value: new THREE.Vector4(...BUN.eyes[0]) }, uE1: { value: new THREE.Vector4(...BUN.eyes[1]) }, uBP: { value: new THREE.Vector3(0, -50, 0) }, uBA: { value: 0 } };
-const bmat = (back, face) => { const m = new THREE.MeshStandardMaterial({ map: btex, roughness: .6, envMap: envP, envMapIntensity: .3, alphaTest: .5, alphaToCoverage: true });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, BG);
+const BG = { uRim: { value: 0 }, uWarm: { value: 1 }, uGlow: { value: 0 }, uSheenC: { value: new THREE.Color('#a9c4ff') }, uGlowC: { value: new THREE.Color('#9fb8ff') }, uClose: { value: 0 }, uE0: { value: new THREE.Vector4(...BUN.eyes[0]) }, uE1: { value: new THREE.Vector4(...BUN.eyes[1]) }, uBP: { value: new THREE.Vector3(0, -50, 0) }, uBA: { value: 0 } };
+const bmat = (back, face) => { const m = new THREE.MeshStandardMaterial({ map: btex, roughness: .8, envMap: envC, envMapIntensity: .3, alphaTest: .5, alphaToCoverage: true });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, BG, L);
     // a fingertip pressing into her as it strokes
     s.vertexShader = 'uniform vec3 uBP;uniform float uBA;varying float vOZ;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;vOZ=normal.z;{vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float d=distance(wp,uBP);transformed-=normal*uBA*exp(-d*d*10.)/length(modelMatrix[0].xyz);}');
     // closing her eyes squeezes the drawn ink of each eye into a sleepy curve, the same ink where it already sits
-    s.fragmentShader = `uniform float uClose,uRim;uniform vec4 uE0,uE1;varying float vOZ;float bInk;
+    s.fragmentShader = LAMP_HEAD + `uniform float uClose,uRim,uWarm,uGlow;uniform vec3 uSheenC,uGlowC;uniform vec4 uE0,uE1;varying float vOZ;float bInk,bSheen;
       vec2 lid(vec2 q,vec4 e){vec2 p=(q-e.xy)/e.zw;if(dot(p,p)>=1.)return q;float k=uClose;p.y=(p.y-k*.3*(1.-p.x*p.x))*(1.+9.*k)+k*.42;return e.xy+p*e.zw;}
       vec2 faceUv(vec2 uv){vec2 q=vec2(uv.x*${BW}.,(1.-uv.y)*${BH}.);q=lid(lid(q,uE0),uE1);return vec2(q.x/${BW}.,1.-q.y/${BH}.);}\n` + s.fragmentShader
       .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=texture2D(map,vUv).b;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      {float f=abs(dot(normal,normalize(vViewPosition)));bInk=max(bInk*smoothstep(.18,.5,abs(vOZ)),(1.-smoothstep(.15,.33,f))*uRim);
-      diffuseColor.rgb*=mix(vec3(.97,.945,.915),vec3(.05,.035,.065),bInk);roughnessFactor=mix(.62,.14,bInk);}`); };
+      {float f=abs(dot(normal,normalize(vViewPosition)));bInk=max(bInk*smoothstep(.18,.5,abs(vOZ)),(1.-smoothstep(.07,.16,f))*uRim);
+      diffuseColor.rgb*=mix(mix(vec3(.9,.93,1.),vec3(1.,.965,.93),uWarm),vec3(.06,.07,.19),bInk);roughnessFactor=mix(.9,.22,bInk);bSheen=pow(1.-f,2.4)*(1.-bInk)*uRim;}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=(uSheenC*bSheen*.75+uGlowC*uGlow)*(1.-bInk*.9);')
+      .replace('#include <lights_fragment_end>', lamps('.5', '.25', '20.', '.3')); };
   return m; };
 const bFront = bmat(false, false), bBack = bmat(true, false), bFace = bmat(false, true);
 // each piece: label in the traced map, how round it puffs, and the joint it turns on (drawing pixels)
@@ -1387,7 +1389,17 @@ for (const name in BPART) { const [k, round, px, py, under, M] = BPART[name], [g
   const mf = new THREE.Mesh(gf, name === 'head' ? bFace : bFront), mb = new THREE.Mesh(gb, bBack); for (const m of [mf, mb]) { m.castShadow = true; m.userData.b = name; m.userData.pet = under !== 'v'; m.position.set(-X, -Y, 0); hold.add(m); pickB.push(m); }
   g.add(hold); g.position.set(X, Y, 0); B[name] = { g, hold, x: X, y: Y, rz: new Spring(110, 6), ry: new Spring(60, 8), s: new Spring(160, 7) }; (under === 'v' ? bun : under ? B[under].g : bbody).add(g);
   if (under === 'head') g.position.set(X - B.head.x, Y - B.head.y, 0); }
-// the paper she was drawn on, standing up, that folds down flat as she comes out of it
+const PA = 6.5, PB = 3.6, PLX = .55, bworld = new THREE.Group(); bworld.position.set(PLX, FLOOR - PB, 0); scene.add(bworld);
+{ const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const k = .82 + .3 * h0(p.getX(i) * 7 + p.getY(i) * 13 + p.getZ(i) * 5); c.push(k, k, k * 1.04); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  var planet = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95, color: '#6f7fb8' })); planet.scale.set(PA, PB, PA); planet.receiveShadow = true; bworld.add(planet); }
+function h0(n) { const x = Math.sin(n * 127.1 + 3.7) * 43758.5; return x - Math.floor(x); }
+const onPlanet = (u, v, lift = 0) => { const th = u * 6.283, ph = v, n = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)), p = new THREE.Vector3(n.x * PA, n.y * PB, n.z * PA), nn = new THREE.Vector3(n.x / PA, n.y / PB, n.z / PA).normalize(); return [p.addScaledVector(nn, lift), nn]; };
+const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(.03, .26, 4).translate(0, .12, 0), new THREE.MeshLambertMaterial({ color: '#8fa3e0' }), 520); { const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0); let n = 0;
+  for (let i = 0; n < 520 && i < 4000; i++) { const [p, nn] = onPlanet(h0(i + .3), Math.acos(1 - h0(i + .7) * .9)); const wx = p.x + PLX; if (wx > -1.4 && wx < 2.5 && Math.abs(p.z) < .7 && p.y > PB - .5) continue; Qn.setFromUnitVectors(Yv, nn); const s = .6 + h0(i + 9) * 1.1; tufts.setMatrixAt(n++, M.compose(p, Qn, new THREE.Vector3(s, s * (.7 + h0(i + 5)), s))); } tufts.count = n; } bworld.add(tufts);
+const blooms = points(170, .16, '#cfe0ff'); cit.remove(blooms.p); bworld.add(blooms.p); for (let i = 0; i < 170; i++) { const [p] = onPlanet(h0(i * 3 + .1), Math.acos(1 - h0(i * 3 + .2) * .8), .14); blooms.a.set([p.x, p.y, p.z], i * 3); } blooms.touch();
+const starsB = points(900, .45, '#ffffff'); cit.remove(starsB.p); bworld.add(starsB.p); for (let i = 0; i < 900; i++) { const u = h0(i + .11) * 6.283, v = Math.acos(h0(i + .53) * 2 - 1), r = 38 + h0(i + .9) * 6; starsB.a.set([Math.sin(v) * Math.cos(u) * r, Math.cos(v) * r * .8 + 4, Math.sin(v) * Math.sin(u) * r], i * 3); } starsB.touch();
+for (const o of [blooms.p, starsB.p]) o.renderOrder = 6;
+// the paper she was drawn on, floating, that comes apart into stars as she steps out of it
 const bHinge = new THREE.Group(), bDrawn = { value: 1 }; bHinge.position.set(0, -(BH - BGY) * Q, 0); bun.add(bHinge);
 const bPaper = new THREE.Mesh(new THREE.PlaneGeometry(BW * Q, BH * Q), new THREE.MeshStandardMaterial({ map: btex, emissive: '#ffffff', toneMapped: false, roughness: .95, envMapIntensity: 0, side: THREE.DoubleSide, transparent: true }));
 bPaper.material.onBeforeCompile = s => { s.uniforms.uDrawn = bDrawn; s.fragmentShader = 'uniform float uDrawn;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=mix(vec3(.94,.925,.9),vec3(.06,.045,.075),texture2D(map,vUv).r*uDrawn);diffuseColor.rgb*=pc;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=pc;'); };
@@ -1400,19 +1412,26 @@ const sparks = points(80, .12, '#e3ecff'); cit.remove(sparks.p); bun.add(sparks.
 const LULL = [72, 77, 76, 72, 69, 72, 70, 74, 77, 76, 72, 67, 69, 72, 77, 81, 77, 74, 70, 72, 76, 77, 72, 65], BASS = [41, 41, 46, 48, 41, 50, 48, 41];
 // palette for her meadow: dusk while she's awake, deep blue night once she's asleep, the moon coming up as she drifts
 const BC = c => new THREE.Color(c), bt = o => ({ ...o, top: BC(o.top), hor: BC(o.hor), land: BC(o.land), hill: o.hill.map(BC), leaf: BC(o.leaf), sun: BC(o.sun), dir: new THREE.Vector3(...o.dir) });
-const BDUSK = bt({ top: '#33378a', hor: '#ffad92', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: 1, sky: .58, night: .3, dir: [.55, .07, -1], shade: .46 });
-const BNIGHT = bt({ top: '#050925', hor: '#24387e', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .13, -1], shade: .38 });
+const BDUSK = bt({ top: '#262c78', hor: '#b07fc0', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: .95, sky: .58, night: .6, dir: [.55, .12, -1], shade: .46 });
+const BNIGHT = bt({ top: '#03061c', hor: '#1b2a6c', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .13, -1], shade: .38 });
 const BT = bt({ top: '#000', hor: '#000', land: '#000', hill: ['#000', '#000', '#000'], leaf: '#000', sun: '#000', dir: [0, 0, 0], k: 1, sky: 1, night: 0, shade: 0 });
+const PL0 = new THREE.Color('#7584c0'), PL1 = new THREE.Color('#23336e'), TU0 = new THREE.Color('#a3b4ec'), TU1 = new THREE.Color('#3a4f96'); let burst = false;
 let bSleep = 0, lullI = 0, asleep = false, lastNote = -9, happy = 0, lull = false, lullAt = 0, hopT = 0, bBlink = 0, bBlinkAt = 3, lamp = 0, lampOn = false, breath = 0, pet = null, bLight = 0;
 const mbox = (m, when = 0, v = .13) => { A.tone(hz(m), { v, t: 2.4, when, wet: true }); A.tone(hz(m) * 2, { v: v * .16, t: .7, when, wet: true }); A.tone(hz(m) * 5.4, { v: v * .05, t: .09, when, wet: true }); }; // a music-box tine
 const clockS = () => performance.now() / 1000;
 function lullNote(v = 1) { if (clockS() - lastNote < .11) return; lastNote = clockS(); A.wake(); const i = lullI % 24, n = A.ctx ? A.ctx.currentTime : 0, soft = asleep ? .5 : 1;
+  if (view === 'both' && S.play) { mbox(CHORD[S.chord][lullI % 3] + 24 + 12 * (lullI % 2), n, .12); happy = Math.min(1, happy + .28); B.bow.s.kick(1.2); lullI = (lullI + 1) % 6; return; }
   mbox(LULL[i], n, .13 * v * soft); if (i % 3 === 0) A.tone(hz(BASS[i / 3]), { v: .07 * soft, t: 2.8, when: n, wet: true }); happy = Math.min(1, happy + .28); B.bow.s.kick(1.2);
   lullI++; if (lullI >= 24) { lullI = 0; if (!asleep) fallAsleep(); } }
 function fallAsleep() { asleep = true; setLull(false); A.tone(196, { f2: 147, t: 1.6, v: .05, wet: true }); say('She’s asleep. Tap her to wake her.', 3600); }
 function wakeUp() { asleep = false; lullI = 0; bBlink = 0; B.earL.rz.kick(8); B.earR.rz.kick(-8); B.head.rz.kick(-2); hopKick = 1; if (A.ctx) [77, 81, 84].forEach((m, i) => mbox(m, A.ctx.currentTime + i * .06, .09)); }
 let hopKick = 0;
 const setLull = v => { lull = v; lullAt = 0; each('lull', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the lullaby' : 'Sing her the lullaby'); }); };
+// in her own tab she lies on the planet; in Together she lies on the island, facing you, small beside the citadel
+function placeBun(v) { const both = v === 'both'; bun.scale.setScalar(both ? .5 : 1); bun.position.set(both ? -2.15 : 0, both ? -.02 : FLOOR, both ? 2.3 : 0); bun.rotation.y = both ? -Math.PI / 2 : 0;
+  for (const n of ['house', 'tree1', 'tree2', 'tree3']) { const p = B[n], x = p.x - PLX, k = both ? 0 : 1, s = Math.sqrt(Math.max(.05, 1 - x * x / (PA * PA))); p.g.position.y = p.y - k * PB * (1 - s); p.tilt = k * Math.atan(-PB * x / (PA * PA * s)); }
+  for (const m of pickB) m.castShadow = true; }
+function bunBeat(i, on) { if (i % 3 === 0) { B.leg1.rz.kick(i % 6 ? 3.2 : -3.2); B.leg2.rz.kick(i % 6 ? -3.2 : 3.2); } if (on && i % 2) B.bow.s.kick(2.4); if (S.drums && i % 6 === 0) { B.body.s.kick(-2.2); B.earL.rz.kick(3); B.earR.rz.kick(-3); } happy = Math.max(happy, .55); }
 function bHop() { if (!up) setUp(true); if (asleep) wakeUp(); if (hopT) return; hopT = .0001; A.tone(330, { f2: 520, t: .22, v: .07 }); }
 function spark(p, up_ = .5) { const q = sk[skn = (skn + 1) % sk.length]; bun.worldToLocal(tmp.copy(p)); Object.assign(q, { x: tmp.x + (Math.random() - .5) * .15, y: tmp.y, z: tmp.z + .05, v: up_ * (.6 + Math.random() * .8), w: Math.random() * 6, l: 1 }); }
 function petAt(p) { BG.uBP.value.copy(p); spark(p); }
@@ -1441,11 +1460,14 @@ function bunnyStep(dt, e) {
   breath += dt * lerp(2.3, 1.15, s); const br = calm ? 0 : Math.sin(breath) * lerp(.012, .022, s);
   bbody.position.y = lift; bbody.rotation.z = tilt; bbody.scale.set(1 - sq * .25, 1 + sq * .45 + br, 1);
   const puff = Math.max(.02, e * (1 + (up ? Math.sin(clamp01(rise) * Math.PI) * .2 : 0)));
-  for (const n in B) { const p = B[n]; p.g.rotation.set(0, p.ry.step(dt) * e * .5, p.rz.step(dt) * (n === 'head' ? .4 : n.startsWith('tree') ? .5 : 1) * e); p.hold.scale.z = puff; p.hold.position.z = (1 - e) * .03; p.hold.visible = rise > .004; if (n === 'bow') { const k = 1 + p.s.step(dt) * .35; p.hold.scale.x = p.hold.scale.y = k; } }
+  for (const n in B) { const p = B[n]; p.g.rotation.set(0, p.ry.step(dt) * e * .5, p.rz.step(dt) * (n === 'head' ? .4 : n.startsWith('tree') ? .5 : 1) * e + (p.tilt || 0) * e); p.hold.scale.z = puff; p.hold.position.z = (1 - e) * .03; p.hold.visible = rise > .004; if (n === 'bow') { const k = 1 + p.s.step(dt) * .35; p.hold.scale.x = p.hold.scale.y = k; } }
   lamp += ((lampOn || s > .55 ? 1 : 0) - lamp) * Math.min(1, dt * 2); door.material.opacity = lamp * e * (.85 + Math.sin(time * 9) * .04 + Math.sin(time * 23) * .03);
   for (let i = 0; i < sk.length; i++) { const q = sk[i]; if (q.l > 0) { q.l -= dt * .55; q.y += q.v * dt; q.x += Math.sin(time * 2 + q.w) * .12 * dt; } sparks.a.set(q.l > 0 ? [q.x, q.y, q.z] : [0, -50, 0], i * 3); } sparks.touch(); sparks.p.material.opacity = e * .9; sparks.p.material.color.set(s > .5 ? '#ffe2a0' : '#e3ecff');
-  bHinge.rotation.x = -Math.PI / 2 * e; bDrawn.value = rise > .004 ? 0 : 1; const m = bPaper.material; m.color.setScalar(e * .8); m.emissive.setScalar(1 - e); m.opacity = 1 - ease(clamp01((e - .5) / .5)); bPaper.visible = m.opacity > .01;
-  for (const q of [bFront, bBack, bFace]) q.envMapIntensity = lerp(.1, .3, e) * lerp(1, .5, s);
+  const solo = view === 'bunny'; bDrawn.value = rise > .004 ? 0 : 1; const m = bPaper.material; m.color.setScalar(e * .8); m.emissive.setScalar(1 - e); m.opacity = 1 - ease(clamp01(e * 2.4)); bPaper.visible = solo && m.opacity > .01; bPaper.scale.setScalar(1 + e * .12);
+  if (solo && up && rise > .01 && !burst) { burst = true; for (let i = 0; i < 60; i++) { tmp.set((Math.random() - .5) * BW * Q, bHinge.position.y + Math.random() * BH * Q, 0); bun.localToWorld(tmp); spark(tmp, .3 + Math.random() * .7); } } if (rise === 0) burst = false;
+  const T = solo ? 1 - bSleep : 0; BG.uWarm.value = T * .6; BG.uGlow.value = bSleep * e * (.13 + Math.sin(breath) * .04); BG.uSheenC.value.set(solo ? '#a9c4ff' : '#ff9a6a');
+  planet.material.color.lerpColors(PL0, PL1, bSleep); tufts.material.color.lerpColors(TU0, TU1, bSleep); blooms.p.material.opacity = e * (.25 + bSleep * .75); blooms.p.material.size = .12 + bSleep * .08; starsB.p.material.opacity = e * (.55 + bSleep * .45);
+  for (const q of [bFront, bBack, bFace]) q.envMapIntensity = lerp(.1, .25, e) * lerp(1, .5, s) * (solo ? 1 : .3);
 }
 
 // ================= worlds
@@ -1579,7 +1601,7 @@ const shade = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShadowMate
 const motes = points(60, .16, '#ffe9a0'); cit.remove(motes.p); grove.add(motes.p); const mo = [...Array(60)].map((_, i) => ({ a: h1(i) * 6.283, r: 1.8 + h1(i + 5) * 7, y: h1(i + 9) * 5, s: .15 + h1(i + 2) * .3 }));
 const lcur = { ...TIMES[0], top: TIMES[0].top.clone(), hor: TIMES[0].hor.clone(), land: TIMES[0].land.clone(), hill: TIMES[0].hill.map(c => c.clone()), leaf: TIMES[0].leaf.clone(), sun: TIMES[0].sun.clone(), dir: TIMES[0].dir.clone() }, auC = C('#ff7a2e'); let auK = 0, ring = 9;
 function worldStep(dt, e) {
-  const night = inC(), on = rise > .004, t = night ? NIGHT : lcur, S1 = SKYU; lake.visible = night && on; grove.visible = !night && on; W0.uT.value = time; W0.uGrow.value = e; W0.uMid.value.set(night ? 1 : 0, 0);
+  const night = inC(), on = rise > .004, t = night ? NIGHT : lcur, S1 = SKYU; lake.visible = night && on; grove.visible = view === 'panda' && on; bworld.visible = view === 'bunny' && on; W0.uT.value = time; W0.uGrow.value = e; W0.uMid.value.set(night ? 1 : 0, 0);
   if (!night) { const T = view === 'bunny' ? BT : TIMES[G.uSkin.value], k = Math.min(1, dt * 3); for (const c of ['top', 'hor', 'land', 'leaf', 'sun', 'dir']) lcur[c].lerp(T[c], k); lcur.hill.forEach((c, i) => c.lerp(T.hill[i], k)); for (const c of ['k', 'sky', 'night', 'shade']) lcur[c] = lerp(lcur[c], T[c], k); landM.uniforms.uTint.value.copy(lcur.land); grassM.uniforms.uTint.value.copy(lcur.land); leafM.uniforms.uTint.value.copy(lcur.leaf); hillM.forEach((m, i) => m.uniforms.uTint.value.copy(lcur.hill[i])); const dim = lerp(1, .45, lcur.night); flowerM.uniforms.uTint.value.setScalar(lerp(1, .6, lcur.night)); rockM.uniforms.uTint.value.setRGB(.36 * dim, .27 * dim, .22 * dim); W0.uSun.value.set(-.25, .75, .6).normalize(); shade.material.opacity = .38 * e;
     motes.p.material.color.copy(lcur.night > .3 ? auC.set('#ffd873') : auC.set('#fff2c0')); motes.p.material.opacity = e * lerp(.5, 1, lcur.night); mo.forEach((q, i) => { q.a += dt * .05 * q.s; const y = (q.y + time * q.s * .4) % 5; motes.a.set([Math.cos(q.a) * q.r + Math.sin(time * .7 + i) * .3, y + .15, Math.sin(q.a) * q.r], i * 3); }); motes.touch(); }
   else { auK += ((S.play ? 1 : 0) * .8 + blast * .5 - auK) * Math.min(1, dt * 3); S1.uAur.value.lerp(auC.set(blast > .3 ? '#ff6a2a' : gems[S.chord].hue), Math.min(1, dt * 5)); S1.uAurK.value = Math.min(1, auK); W0.uPulse.value = thump * .8 + blast * 1.6; W0.uPulseC.value.copy(S1.uAur.value); W0.uSun.value.copy(S1.uOrb.value).setY(.45).normalize(); basalt.emissiveIntensity = (.35 + thump * .9 + blast * 1.6) * e; ring += dt; if (thump > .97) ring = .32; water.material.uniforms.uRing.value = ring; water.material.uniforms.uRef.value += ((mirrorOn ? 1 : 0) - water.material.uniforms.uRef.value) * .1;
@@ -1635,6 +1657,7 @@ function beat({ i, c, sung, bar }) {
   const b = beads[i], g = gems[c]; if (!b) return; b.glow = Math.max(b.glow, b.on ? 1.3 : .25);
   if (b.on) { b.s.kick(3); flying.push({ a: b.ctr.clone().setY(b.u.g.position.y + .4), b: g.c.clone().setY(g.g.position.y + .55), t: 0, u: g }); }
   if (S.drums && i % 6 === 0) { core.glow = 1; thump = 1; if (view === 'both') { P.head.rx.kick(2.6); wobble = Math.max(wobble, .5); hop.kick(-1.1); } }
+  if (view === 'both') bunBeat(i, b.on);
   if (view === 'both' && b.on) { const e = P[i % 2 ? 'earL' : 'earR']; e.rz.kick(i % 2 ? 3 : -3); if (i % 3 === 0) P[i % 6 ? 'foot1' : 'foot2'].rz.kick(2); }
 }
 
@@ -1645,7 +1668,7 @@ const hop = new Spring(170, 9), dent = new Spring(260, 10), pull = [new Spring(2
 const VIEW = {
   citadel: { bg: '#4a1a33', flatBg: '#c6bac2', at: [.1, 1.25, 0], th: -.72, ph: 1.33, fov: 44, hx: 3.75, hy: 3.9, sky: .16, sun: .6, rim: 1.5, exp: 1.1, sunAt: [-4, 9, -3], say: 'Press play, or hold down the black core' },
   panda: { bg: '#f0ae2c', flatBg: '#bdb7bb', at: [0, .15, .2], th: -.42, ph: 1.45, fov: 40, hx: 2.35, hy: 2.8, sky: .55, sun: 1.25, rim: 0, exp: 1.02, sunAt: [-2.6, 9, 4], say: 'Grab him anywhere and pull. He chimes.' },
-  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.3, FLOOR + .9, 0], th: -.55, ph: 1.36, fov: 40, hx: 2.15, hy: 1.35, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
+  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.35, FLOOR + .95, 0], th: -.62, ph: 1.5, fov: 36, hx: 2.3, hy: 1.45, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
   both: { bg: '#3d1530', at: [1.2, 2, 0], th: -1.57, ph: 1.4, fov: 44, hx: 3.6, hy: 4.2, sky: .07, sun: .16, rim: .5, exp: 1.15, sunAt: [-4, 9, -3], say: 'Press Show and watch him' } };
 const col = {}; for (const k in VIEW) col[k] = { bg: new THREE.Color(VIEW[k].bg), flat: new THREE.Color(VIEW[k].flatBg || VIEW[k].bg) }; const SUN0 = new THREE.Color('#fff1e6');
 const fit = flat => { const a = W / Hh, v = VIEW[view], t = Math.tan((flat ? 32 : v.fov) * Math.PI / 360); if (flat) return view === 'panda' ? Math.max(2.6 / t, 2.25 / (t * a)) : view === 'bunny' ? Math.max((BH * Q / 2 + .25) / t, (BW * Q / 2 + .2) / (t * a)) : Math.max(4.9 / t, 2.9 / (t * a)); return Math.max(v.hy * (Hh < 520 ? 1.16 : 1) / t, v.hx / (t * Math.max(a, .5))); }; // a short screen leaves room for the buttons above and below
@@ -1665,7 +1688,7 @@ function setCam(i, secs = 1.4) { cam = i % CAMS.length; const p = pose(cam); len
 // the show: cut on the bar line, drift through the shot, and save the big stuff for the end of each eight
 function director(bar) { const b = (bar - 1) % 8;
   if (b % 2 === 0) { const i = [0, 2, 1, b === 6 && bar > 8 ? 4 : 0][b / 2], p = pose(i), s = b % 4 ? -1 : 1; cam = i; lens = p.fov; if (!calm) { camera.fov = lens; camera.updateProjectionMatrix(); } controls.maxPolarAngle = 1.95; controls.target.set(...p.at); if (!calm) camera.position.setFromSphericalCoords(p.r * 1.1, p.ph, p.th - .2 * s).add(controls.target); go(p.th + .2 * s, p.ph, p.r * .97, p.at, 4.2); }
-  if (b === 5) toss(); if (b === 6) doErupt(); if (b === 0 && bar > 1) { nextSkin(); remix(); } }
+  if (b === 5) toss(); if (b === 3 && !hopT) bHop(); if (b === 6) doErupt(); if (b === 0 && bar > 1) { nextSkin(); remix(); } }
 function setShow(v) { show_ = v; document.body.classList.toggle('show', v); label('show', v ? 'End' : 'Show', v); shut(); if (v) { quiet(); setPlay(true); } }
 function setSpeed(v) { v = Math.max(70, Math.min(170, Math.round(v) || 118)); S.len = 20 / v; if (A.delay) A.delay.delayTime.setTargetAtTime(Math.min(.95, S.len * 3), A.ctx.currentTime, .05); $('speed').value = v; $('bpm').textContent = v; }
 function setTune(a, b) { S.tune_ = a; S.tune = TUNES[a]; S.round_ = b; }
@@ -1682,7 +1705,7 @@ function show(v) {
   cv.style.opacity = 0;
   setTimeout(() => {
     setApart(false); setPlay(false); smash = flip = wave = erupt = shake = 0; cam = 0; lens = camera.fov = v === 'both' ? VIEW.both.fov : 32; camera.updateProjectionMatrix(); controls.maxPolarAngle = 1.53; rise = 0; dirty = 3; grab = null; pull.forEach(p => { p.x = p.v = p.to = 0; });
-    cit.visible = inC(); pan.visible = inP(); hinge.visible = v === 'panda'; bun.visible = v === 'bunny'; bamboo.visible = v !== 'bunny'; hills.rotation.y = v === 'bunny' ? -Math.atan2(BNIGHT.dir.z, BNIGHT.dir.x) : -Math.atan2(-1, .12); pet = null; hopT = 0; setLull(false); sun.position.set(...VIEW[v].sunAt);
+    cit.visible = inC(); pan.visible = inP(); hinge.visible = v === 'panda'; bun.visible = v === 'bunny' || v === 'both'; placeBun(v); pet = null; hopT = 0; setLull(false); controls.maxPolarAngle = v === 'bunny' ? 1.64 : 1.53; sun.position.set(...VIEW[v].sunAt);
     const big = v === 'both' ? 1.55 : 1; pan.scale.setScalar(big); pan.position.set(big > 1 ? 3.75 : 0, big > 1 ? -FLOOR * big : 0, big > 1 ? .1 : 0); pan.rotation.y = big > 1 ? -Math.PI / 2 : 0; G.uS.value = big;
     pickP.forEach(m => { m.castShadow = v === 'panda'; }); if (renderer.getPixelRatio() !== cap()) { renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } rim.visible = inC(); // unused lights cost pixels
     fly = null; const flatV = v !== 'citadel'; if (v === 'both') { controls.target.set(...VIEW.both.at); camera.position.setFromSphericalCoords(fit(false) * 1.25, .8, -2.1).add(controls.target); } else { if (v === 'bunny') controls.target.set(BPC[0], BPC[1], 0); else controls.target.set(flatV ? 0 : .1, 0, 0); camera.position.copy(controls.target).add(flatV ? tmp.set(0, 0, fit(true)) : tmp.set(0, fit(true), .016)); }
@@ -1697,13 +1720,13 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.
 const aim = e => { const b = cv.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(ndc, camera); };
 document.addEventListener('pointerdown', e => { if (e.target !== cv) return; fingers.add(e.pointerId); idle = 0;
   if (fingers.size > 1) { down = null; letGo(); return; }
-  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : []), ...(view === 'bunny' ? pickB : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = down.t;
+  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : []), ...(view === 'bunny' || view === 'both' ? pickB : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = down.t;
   if (h && h.object.userData.n && up && rise > .9) { grab = { n: h.object.userData.n, p: h.point.clone(), id: e.pointerId }; G.uP.value.copy(h.point); plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
   if (h && h.object.userData.pet && up && rise > .9) { pet = { id: e.pointerId, x: e.clientX, y: e.clientY, acc: 0, moved: 0, on: true }; petAt(h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }, true);
 document.addEventListener('pointermove', e => { if (pet && e.pointerId === pet.id) { petMove(e); return; } if (!grab || e.pointerId !== grab.id) return; aim(e); if (!ray.ray.intersectPlane(plane, hitP)) return; hitP.sub(grab.p); const l = hitP.length(), m = 2.1 * G.uS.value; hitP.multiplyScalar(l ? m * (1 - Math.exp(-l / m)) / l : 0); [hitP.x, hitP.y, hitP.z].forEach((v, i) => { pull[i].to = v; }); grab.l = l / G.uS.value; idle = 0;
   if (grab.l > .18) { const k = Math.min(11, Math.floor((grab.l - .18) * 5.5)); if (k !== grab.k) { A.wake(); grab.k = k; A.chime(scale(k), 0, .15); } mouthTo = Math.min(1.2, .35 + grab.l * .5); mouthT = .2; } if (l > .15) quiet(); }, true);
 function letGo() { pet = null; if (!grab) return; const l = grab.l || 0; pull.forEach(p => { p.to = 0; }); if (l > .25) { wobble = Math.min(1.6, .5 + l * .5); A.wake(); const top = Math.min(11, grab.k || 0), n = A.ctx ? A.ctx.currentTime : 0; for (let i = 0; i < 4; i++) if (top - i * 2 >= 0) A.chime(scale(top - i * 2), n + i * .075, .12); P.head.rz.kick(pull[0].x * 2.5); P.earL.rz.kick(6); P.earR.rz.kick(-6); if (l > 1.9) toss(); } grab = null; }
-const pickAt = (x, y) => { aim({ clientX: x, clientY: y }); return ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : []), ...(view === 'bunny' ? pickB : [])], false)[0]; };
+const pickAt = (x, y) => { aim({ clientX: x, clientY: y }); return ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : []), ...(view === 'bunny' || view === 'both' ? pickB : [])], false)[0]; };
 // a fingertip is wider than a bead, so a tap that lands just beside something counts as a tap on it
 const near = (x, y) => { for (const r of [10, 18]) for (let a = 0; a < 8; a++) { const h = pickAt(x + Math.cos(a * .785) * r, y + Math.sin(a * .785) * r); if (h) return h; } return null; };
 const end = e => { fingers.delete(e.pointerId); const d = down; down = null; hold = 0; letGo(); if (e.type === 'pointercancel' || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600) return;
@@ -1837,14 +1860,14 @@ function step(dt) {
   if (rise < 1 || !up) dirty = Math.max(dirty, 2);
   controls.enabled = up && !grab && !pet;
   if (fly) { fly.t = Math.min(1, fly.t + dt / fly.secs); const k = ease(fly.t); controls.target.lerpVectors(fly.from, fly.to, k); sph.set(lerp(fly.a.radius, fly.r, k), lerp(fly.a.phi, fly.phi, k), lerp(fly.a.theta, fly.th, k)); camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target); if (fly.t === 1) fly = null; }
-  else if (up) { controls.autoRotate = !calm && !grab && !pet && !fingers.size; controls.autoRotateSpeed = view === 'citadel' ? .7 : Math.cos(time * .35) * 1.1; if (!grab) controls.update(); }
+  else if (up) { controls.autoRotate = !calm && !grab && !pet && !fingers.size; controls.autoRotateSpeed = view === 'citadel' ? .7 : view === 'bunny' ? Math.sin(time * .13) * .85 : Math.cos(time * .35) * 1.1; if (!grab) controls.update(); }
   if (Math.abs(lens - camera.fov) > .05) { camera.fov += (lens - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
-  if (inC()) citadelStep(dt, e); if (inP()) pandaStep(dt, e); if (view === 'bunny') bunnyStep(dt, e);
+  if (inC()) citadelStep(dt, e); if (inP()) pandaStep(dt, e); if (view === 'bunny' || view === 'both') bunnyStep(dt, e);
   worldStep(dt, e); const night = inC();
   sky.intensity = lerp(night ? 1.2 : 1, night ? v.sky : lcur.sky, e); sun.intensity = lerp(.25, night ? v.sun : lcur.k, e); sun.color.copy(night ? SUN0 : lcur.sun); rim.intensity = v.rim * e; renderer.toneMappingExposure = lerp(1, v.exp, e);
   camera.updateMatrixWorld(); if (inC() && rise > .02 && frames % 2 === 0) reflect(); if (inC()) { lampStep(e); angles(); beamStep(e); } else L.uL.value.forEach(q => { q.w = 0; });
   if (view === 'panda' && frames % 2 === 0 && (flip || wobble > .02 || grab || wave > 0 || idle < 3)) dirty = Math.max(dirty, 1);
-  if (view === 'bunny' && frames % 2 === 0 && (hopT || pet || happy > .04 || idle < 3 || Math.abs(bSleep - (asleep ? 1 : lullI / 24)) > .01)) dirty = Math.max(dirty, 1);
+  if ((view === 'bunny' || view === 'both') && frames % 2 === 0 && (hopT || pet || happy > .04 || idle < 3 || Math.abs(bSleep - (asleep ? 1 : lullI / 24)) > .01)) dirty = Math.max(dirty, 1);
   if (dirty > 0) { renderer.shadowMap.needsUpdate = true; dirty--; }
   if (shake > .002 && !calm) { const x = (Math.random() - .5) * shake, y = (Math.random() - .5) * shake; camera.position.x += x; camera.position.y += y; renderer.render(scene, camera); camera.position.x -= x; camera.position.y -= y; } else renderer.render(scene, camera);
 }

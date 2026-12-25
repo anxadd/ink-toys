@@ -2,7 +2,7 @@
 import { serve, browser, open, shot, check, done, PHONE, LAPTOP } from './harness.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
 const srv = await serve('.'), b = await browser(), ev = (p, f, a) => p.evaluate(f, a);
-async function risen(page, ms = 400000) { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(page, () => window.__ink && __ink.view === 'bunny' && __ink.up && __ink.rise >= 1 && __ink.renderer.domElement.style.opacity === '1').catch(() => false)) return true; await wait(250); } return false; }
+async function risen(page, ms = 400000, v = 'bunny') { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(page, v => window.__ink && __ink.view === v && __ink.up && __ink.rise >= 1 && __ink.renderer.domElement.style.opacity === '1', v).catch(() => false)) return true; await wait(250); } return false; }
 // a point on screen over one of her pieces
 const spot = (page, name) => ev(page, name => { const I = __ink, cam = I.camera, cv = I.renderer.domElement, r = cv.getBoundingClientRect(), ray = new THREE.Raycaster(), v = new THREE.Vector3(), n = new THREE.Vector2();
   const o = I.pickB.find(o => o.userData.b === name); o.geometry.computeBoundingSphere(); v.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld).project(cam);
@@ -12,7 +12,11 @@ const spot = (page, name) => ev(page, name => { const I = __ink, cam = I.camera,
 async function stroke(page, cdp, a, c, steps = 14) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] }); for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + (c.x - a.x) * i / steps, y: a.y + (c.y - a.y) * i / steps, id: 1 }] }); await wait(35); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
 const tapBtn = async (page, sel) => { const h = await page.$(sel); const box = h && await h.boundingBox(); if (!box) return false; await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); return true; };
 { const page = await open(b, srv.url, { ...PHONE, deviceScaleFactor: 1 }, 'diag'); await wait(800); await page.keyboard.press('4'); await risen(page); await wait(1500);
-  await ev(page, () => { __ink.controls.autoRotate = false; __ink.controls.autoRotateSpeed = 0; }); await shot(page, 'diag-a');
+  await shot(page, 'diag-a');
+  await page.keyboard.press('3'); check(await risen(page, 400000, 'both'), 'together rises'); await wait(1500); check(await ev(page, () => __ink.bun.visible), 'together: the bunny is there'); await shot(page, 'diag-together');
+  const st = await spot(page, 'body'); check(!!st, 'together: she is on screen'); if (st) { await page.mouse.click(st.x, st.y); await wait(400); }
+  await page.keyboard.press(' '); await wait(2500); await shot(page, 'diag-together-play'); await page.keyboard.press(' ');
+  await page.keyboard.press('2'); check(await risen(page, 400000, 'panda'), 'panda rises'); await wait(1200); await shot(page, 'diag-panda');
   check(!page.errors.length, `diag: no errors ${page.errors.join(' | ')}`); await page.context().close(); }
 for (const [name, vp] of [['phone', PHONE], ['small', { ...PHONE, width: 360, height: 740 }]]) {
   const page = await open(b, srv.url, vp, name); await wait(1500);
