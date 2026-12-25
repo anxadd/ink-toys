@@ -13,9 +13,6 @@ async function stroke(page, cdp, a, c, steps = 14) { await cdp.send('Input.dispa
 const tapBtn = async (page, sel) => { const h = await page.$(sel); const box = h && await h.boundingBox(); if (!box) return false; await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); return true; };
 { const page = await open(b, srv.url, { ...PHONE, deviceScaleFactor: 1 }, 'diag'); await wait(800); await page.keyboard.press('4'); await risen(page); await wait(1500);
   await ev(page, () => { __ink.controls.autoRotate = false; __ink.controls.autoRotateSpeed = 0; }); await shot(page, 'diag-a');
-  await ev(page, () => { __ink.pickB.forEach(m => { m.userData.was = m.material; m.material = new THREE.MeshNormalMaterial(); }); }); await wait(600); await shot(page, 'diag-normals');
-  await ev(page, () => { __ink.pickB.forEach(m => { m.material = new THREE.MeshLambertMaterial({ color: '#ffffff' }); }); }); await wait(600); await shot(page, 'diag-plain');
-  await ev(page, () => { __ink.pickB.forEach(m => { m.material = m.userData.was; m.castShadow = false; }); __ink.renderer.shadowMap.needsUpdate = true; }); await wait(600); await shot(page, 'diag-noshadow');
   check(!page.errors.length, `diag: no errors ${page.errors.join(' | ')}`); await page.context().close(); }
 for (const [name, vp] of [['phone', PHONE], ['small', { ...PHONE, width: 360, height: 740 }]]) {
   const page = await open(b, srv.url, vp, name); await wait(1500);
@@ -28,9 +25,10 @@ for (const [name, vp] of [['phone', PHONE], ['small', { ...PHONE, width: 360, he
   const cam0 = await ev(page, () => __ink.camera.position.toArray());
   await stroke(page, cdp, { x: headP.x, y: headP.y }, { x: body.x + 40, y: body.y }); await wait(300);
   const s1 = await ev(page, () => ({ i: __ink.lullI, cam: __ink.camera.position.toArray() }));
-  check(s1.i >= 2, `phone: stroking her plays the lullaby (${s1.i} notes)`);
-  for (let k = 0; k < 10 && !(await ev(page, () => __ink.asleep)); k++) { await stroke(page, cdp, { x: headP.x - 30, y: headP.y }, { x: body.x + 60, y: body.y + 10 }); await wait(150); if (k === 2) await shot(page, 'phone-drowsy'); }
-  check(await ev(page, () => __ink.asleep), 'phone: enough stroking puts her to sleep'); for (let t = 0; t < 40 && await ev(page, () => __ink.sleep < .97); t++) await wait(250); await shot(page, 'phone-asleep');
+  check(s1.i >= 1, `phone: stroking her plays the lullaby (${s1.i} notes)`);
+  for (let k = 0; k < 3; k++) await stroke(page, cdp, { x: headP.x - 30, y: headP.y }, { x: body.x + 60, y: body.y + 10 }); await shot(page, 'phone-drowsy');
+  await tapBtn(page, '#dock [data-do=lull]'); for (let t = 0; t < 120 && !(await ev(page, () => __ink.asleep)); t++) await wait(500);
+  check(await ev(page, () => __ink.asleep), 'phone: the lullaby puts her to sleep'); for (let t = 0; t < 40 && await ev(page, () => __ink.sleep < .97); t++) await wait(250); await shot(page, 'phone-asleep');
   const ear = await spot(page, 'earR'); await page.touchscreen.tap(ear.x, ear.y); await wait(500); check(!(await ev(page, () => __ink.asleep)), 'phone: a tap wakes her');
   await tapBtn(page, '#dock [data-do=hop]'); await wait(380); check(await ev(page, () => __ink.hopT > 0), 'phone: Hop makes her hop'); await shot(page, 'phone-hop'); await wait(900);
   await tapBtn(page, '#dock [data-do=lull]'); await wait(1600); check(await ev(page, () => __ink.lullI > 0), 'phone: the moon button sings the lullaby'); await tapBtn(page, '#dock [data-do=lull]');

@@ -171,7 +171,7 @@ function inflate(k, round, M = [k]) { // a mesh for one traced piece: a grid ins
   cham(down_); cham(dout); let R = RU, R2 = 0; for (const v of down_) R2 = Math.max(R2, v); const bump = BUMP[k] || 0;
   const st = R2 > 30 ? 3 : 2, nx = Math.ceil(w / st) + 1, ny = Math.ceil(h / st) + 1, id = new Int32Array(nx * ny).fill(-1), hs = new Float32Array(nx * ny), XY = [];
   const at = (x, y, D) => D[Math.min(h - 1, y) * w + Math.min(w - 1, x)];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 4.5) continue; const d = Math.min(at(x, y, din), R) / R, d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length; XY.push(x + x0, y + y0); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 4.5) continue; const d = Math.min(at(x, y, din), R) / R, d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length / 2; XY.push(x + x0, y + y0); }
   for (let pass = 0; pass < 2; pass++) { const c = hs.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (id[q] < 0 || !c[q]) continue; let s = 0, n = 0; for (const o of [q, q - 1, q + 1, q - nx, q + nx]) if (id[o] >= 0) { s += c[o]; n++; } hs[q] = s / n; } }
   const n = XY.length / 2, ix = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id[j * nx + i], b = id[j * nx + i + 1], c = id[(j + 1) * nx + i], d = id[(j + 1) * nx + i + 1];
     if (a >= 0 && b >= 0 && c >= 0 && d >= 0) ix.push(a, c, b, b, c, d); else if (a >= 0 && b >= 0 && c >= 0) ix.push(a, c, b); else if (b >= 0 && c >= 0 && d >= 0) ix.push(b, c, d); else if (a >= 0 && c >= 0 && d >= 0) ix.push(a, c, d); else if (a >= 0 && b >= 0 && d >= 0) ix.push(a, d, b); }
@@ -207,7 +207,7 @@ function lullNote(v = 1) { if (clockS() - lastNote < .11) return; lastNote = clo
 function fallAsleep() { asleep = true; setLull(false); A.tone(196, { f2: 147, t: 1.6, v: .05, wet: true }); say('She’s asleep. Tap her to wake her.', 3600); }
 function wakeUp() { asleep = false; lullI = 0; bBlink = 0; B.earL.rz.kick(8); B.earR.rz.kick(-8); B.head.rz.kick(-2); hopKick = 1; if (A.ctx) [77, 81, 84].forEach((m, i) => mbox(m, A.ctx.currentTime + i * .06, .09)); }
 let hopKick = 0;
-const setLull = v => { lull = v; lullAt = time; each('lull', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the lullaby' : 'Sing her the lullaby'); }); };
+const setLull = v => { lull = v; lullAt = 0; each('lull', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the lullaby' : 'Sing her the lullaby'); }); };
 function bHop() { if (!up) setUp(true); if (asleep) wakeUp(); if (hopT) return; hopT = .0001; A.tone(330, { f2: 520, t: .22, v: .07 }); }
 function spark(p, up_ = .5) { const q = sk[skn = (skn + 1) % sk.length]; bun.worldToLocal(tmp.copy(p)); Object.assign(q, { x: tmp.x + (Math.random() - .5) * .15, y: tmp.y, z: tmp.z + .05, v: up_ * (.6 + Math.random() * .8), w: Math.random() * 6, l: 1 }); }
 function petAt(p) { BG.uBP.value.copy(p); spark(p); }
@@ -221,7 +221,7 @@ function tapB(h, n) { A.wake(); const t = A.ctx ? A.ctx.currentTime : 0; if (asl
   if (n.startsWith('ear')) { B[n].rz.kick(n === 'earL' ? 9 : -9); mbox(81, t); } else if (n === 'bow') { B.bow.s.kick(5); mbox(84, t); } else if (n === 'head') { B.head.rz.kick(2); mbox(77, t); }
   else if (n.startsWith('leg')) { B[n].rz.kick(6); mbox(n === 'leg1' ? 72 : 76, t); } else { B.leg1.rz.kick(4); B.leg2.rz.kick(-4); mbox(69, t); } }
 function bunnyStep(dt, e) {
-  if (lull && !asleep && time - lullAt > .46 + bSleep * .2) { lullAt = time; lullNote(.9); }
+  if (lull && !asleep && clockS() - lullAt > .46 + bSleep * .2) { lullAt = clockS(); lullNote(.9); }
   if (!asleep && !lull && !pet && lullI && clockS() - lastNote > 5) { lastNote = clockS() - 3.9; lullI--; } // left alone half asleep, she slowly perks back up
   const to = asleep ? 1 : lullI / 24; bSleep += (to - bSleep) * Math.min(1, dt * (to < bSleep ? 2.5 : 1.1)); happy *= Math.exp(-dt * .6);
   if (!asleep && time > bBlinkAt) { bBlink = 1; bBlinkAt = time + 2 + Math.random() * 3.5; } bBlink = Math.max(0, bBlink - dt * 6);
@@ -380,7 +380,7 @@ function worldStep(dt, e) {
   else { auK += ((S.play ? 1 : 0) * .8 + blast * .5 - auK) * Math.min(1, dt * 3); S1.uAur.value.lerp(auC.set(blast > .3 ? '#ff6a2a' : gems[S.chord].hue), Math.min(1, dt * 5)); S1.uAurK.value = Math.min(1, auK); W0.uPulse.value = thump * .8 + blast * 1.6; W0.uPulseC.value.copy(S1.uAur.value); W0.uSun.value.copy(S1.uOrb.value).setY(.45).normalize(); basalt.emissiveIntensity = (.35 + thump * .9 + blast * 1.6) * e; ring += dt; if (thump > .97) ring = .32; water.material.uniforms.uRing.value = ring; water.material.uniforms.uRef.value += ((mirrorOn ? 1 : 0) - water.material.uniforms.uRef.value) * .1;
     for (let i = 0; i < LN; i++) { const q = li[i]; if (q.f) { la.set([q.x, q.y * e + (1 - e) * -3, q.z], i * 3); continue; } q.y += q.s * dt; if (q.y > 13) q.y = LAKE; la.set([q.x + Math.sin(time * .3 + q.a) * .6, q.y + thump * .06 - (1 - e) * 6, q.z + Math.cos(time * .25 + q.a * 2) * .6], i * 3); } lg.attributes.position.needsUpdate = true; lanterns.material.opacity = e; }
   if (night) S1.uOrb.value.set(...(view === 'both' ? [1, .075, .05] : [.6, .07, -.8])); else S1.uOrb.value.copy(lcur.dir); if (night) peaks.rotation.y = -Math.atan2(S1.uOrb.value.z, S1.uOrb.value.x);
-  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.05, .075, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
+  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.036, .052, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
 }
 
 // ================= sound
