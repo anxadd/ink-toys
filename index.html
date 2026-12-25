@@ -1394,7 +1394,7 @@ const PA = 6.5, PB = 3.6, PLX = .55, bworld = new THREE.Group(); bworld.position
   var planet = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95, color: '#6f7fb8' })); planet.scale.set(PA, PB, PA); planet.receiveShadow = true; bworld.add(planet); }
 function h0(n) { const x = Math.sin(n * 127.1 + 3.7) * 43758.5; return x - Math.floor(x); }
 const onPlanet = (u, v, lift = 0) => { const th = u * 6.283, ph = v, n = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)), p = new THREE.Vector3(n.x * PA, n.y * PB, n.z * PA), nn = new THREE.Vector3(n.x / PA, n.y / PB, n.z / PA).normalize(); return [p.addScaledVector(nn, lift), nn]; };
-const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(.03, .26, 4).translate(0, .12, 0), new THREE.MeshLambertMaterial({ color: '#8fa3e0' }), 520); { const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0); let n = 0;
+const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(.022, .2, 4).translate(0, .09, 0), new THREE.MeshLambertMaterial({ color: '#8fa3e0' }), 520); { const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0); let n = 0;
   for (let i = 0; n < 520 && i < 4000; i++) { const [p, nn] = onPlanet(h0(i + .3), Math.acos(1 - h0(i + .7) * .9)); const wx = p.x + PLX; if (wx > -1.4 && wx < 2.5 && Math.abs(p.z) < .7 && p.y > PB - .5) continue; Qn.setFromUnitVectors(Yv, nn); const s = .6 + h0(i + 9) * 1.1; tufts.setMatrixAt(n++, M.compose(p, Qn, new THREE.Vector3(s, s * (.7 + h0(i + 5)), s))); } tufts.count = n; } bworld.add(tufts);
 const blooms = points(170, .16, '#cfe0ff'); cit.remove(blooms.p); bworld.add(blooms.p); for (let i = 0; i < 170; i++) { const [p] = onPlanet(h0(i * 3 + .1), Math.acos(1 - h0(i * 3 + .2) * .8), .14); blooms.a.set([p.x, p.y, p.z], i * 3); } blooms.touch();
 const starsB = points(900, .45, '#ffffff'); cit.remove(starsB.p); bworld.add(starsB.p); for (let i = 0; i < 900; i++) { const u = h0(i + .11) * 6.283, v = Math.acos(h0(i + .53) * 2 - 1), r = 38 + h0(i + .9) * 6; starsB.a.set([Math.sin(v) * Math.cos(u) * r, Math.cos(v) * r * .8 + 4, Math.sin(v) * Math.sin(u) * r], i * 3); } starsB.touch();
@@ -1412,10 +1412,10 @@ const sparks = points(80, .12, '#e3ecff'); cit.remove(sparks.p); bun.add(sparks.
 const LULL = [72, 77, 76, 72, 69, 72, 70, 74, 77, 76, 72, 67, 69, 72, 77, 81, 77, 74, 70, 72, 76, 77, 72, 65], BASS = [41, 41, 46, 48, 41, 50, 48, 41];
 // palette for her meadow: dusk while she's awake, deep blue night once she's asleep, the moon coming up as she drifts
 const BC = c => new THREE.Color(c), bt = o => ({ ...o, top: BC(o.top), hor: BC(o.hor), land: BC(o.land), hill: o.hill.map(BC), leaf: BC(o.leaf), sun: BC(o.sun), dir: new THREE.Vector3(...o.dir) });
-const BDUSK = bt({ top: '#262c78', hor: '#b07fc0', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: .95, sky: .58, night: .6, dir: [.55, .12, -1], shade: .46 });
+const BDUSK = bt({ top: '#151a5c', hor: '#5e57a8', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: .95, sky: .58, night: .6, dir: [.55, .12, -1], shade: .46 });
 const BNIGHT = bt({ top: '#03061c', hor: '#1b2a6c', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .13, -1], shade: .38 });
 const BT = bt({ top: '#000', hor: '#000', land: '#000', hill: ['#000', '#000', '#000'], leaf: '#000', sun: '#000', dir: [0, 0, 0], k: 1, sky: 1, night: 0, shade: 0 });
-const PL0 = new THREE.Color('#7584c0'), PL1 = new THREE.Color('#23336e'), TU0 = new THREE.Color('#a3b4ec'), TU1 = new THREE.Color('#3a4f96'); let burst = false;
+const PL0 = new THREE.Color('#5664a6'), PL1 = new THREE.Color('#1d2b62'), TU0 = new THREE.Color('#6f82c8'), TU1 = new THREE.Color('#33478c'); let burst = false;
 let bSleep = 0, lullI = 0, asleep = false, lastNote = -9, happy = 0, lull = false, lullAt = 0, hopT = 0, bBlink = 0, bBlinkAt = 3, lamp = 0, lampOn = false, breath = 0, pet = null, bLight = 0;
 const mbox = (m, when = 0, v = .13) => { A.tone(hz(m), { v, t: 2.4, when, wet: true }); A.tone(hz(m) * 2, { v: v * .16, t: .7, when, wet: true }); A.tone(hz(m) * 5.4, { v: v * .05, t: .09, when, wet: true }); }; // a music-box tine
 const clockS = () => performance.now() / 1000;
@@ -1428,7 +1428,7 @@ function wakeUp() { asleep = false; lullI = 0; bBlink = 0; B.earL.rz.kick(8); B.
 let hopKick = 0;
 const setLull = v => { lull = v; lullAt = 0; each('lull', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the lullaby' : 'Sing her the lullaby'); }); };
 // in her own tab she lies on the planet; in Together she lies on the island, facing you, small beside the citadel
-function placeBun(v) { const both = v === 'both'; bun.scale.setScalar(both ? .5 : 1); bun.position.set(both ? -2.15 : 0, both ? -.02 : FLOOR, both ? 2.3 : 0); bun.rotation.y = both ? -Math.PI / 2 : 0;
+function placeBun(v) { const both = v === 'both'; bun.scale.setScalar(both ? .6 : 1); bun.position.set(both ? -2.75 : 0, both ? -.02 : FLOOR, both ? 1.5 : 0); bun.rotation.y = both ? -Math.PI / 2 : 0;
   for (const n of ['house', 'tree1', 'tree2', 'tree3']) { const p = B[n], x = p.x - PLX, k = both ? 0 : 1, s = Math.sqrt(Math.max(.05, 1 - x * x / (PA * PA))); p.g.position.y = p.y - k * PB * (1 - s); p.tilt = k * Math.atan(-PB * x / (PA * PA * s)); }
   for (const m of pickB) m.castShadow = true; }
 function bunBeat(i, on) { if (i % 3 === 0) { B.leg1.rz.kick(i % 6 ? 3.2 : -3.2); B.leg2.rz.kick(i % 6 ? -3.2 : 3.2); } if (on && i % 2) B.bow.s.kick(2.4); if (S.drums && i % 6 === 0) { B.body.s.kick(-2.2); B.earL.rz.kick(3); B.earR.rz.kick(-3); } happy = Math.max(happy, .55); }
@@ -1607,7 +1607,7 @@ function worldStep(dt, e) {
   else { auK += ((S.play ? 1 : 0) * .8 + blast * .5 - auK) * Math.min(1, dt * 3); S1.uAur.value.lerp(auC.set(blast > .3 ? '#ff6a2a' : gems[S.chord].hue), Math.min(1, dt * 5)); S1.uAurK.value = Math.min(1, auK); W0.uPulse.value = thump * .8 + blast * 1.6; W0.uPulseC.value.copy(S1.uAur.value); W0.uSun.value.copy(S1.uOrb.value).setY(.45).normalize(); basalt.emissiveIntensity = (.35 + thump * .9 + blast * 1.6) * e; ring += dt; if (thump > .97) ring = .32; water.material.uniforms.uRing.value = ring; water.material.uniforms.uRef.value += ((mirrorOn ? 1 : 0) - water.material.uniforms.uRef.value) * .1;
     for (let i = 0; i < LN; i++) { const q = li[i]; if (q.f) { la.set([q.x, q.y * e + (1 - e) * -3, q.z], i * 3); continue; } q.y += q.s * dt; if (q.y > 13) q.y = LAKE; la.set([q.x + Math.sin(time * .3 + q.a) * .6, q.y + thump * .06 - (1 - e) * 6, q.z + Math.cos(time * .25 + q.a * 2) * .6], i * 3); } lg.attributes.position.needsUpdate = true; lanterns.material.opacity = e; }
   if (night) S1.uOrb.value.set(...(view === 'both' ? [1, .075, .05] : [.6, .07, -.8])); else S1.uOrb.value.copy(lcur.dir); if (night) peaks.rotation.y = -Math.atan2(S1.uOrb.value.z, S1.uOrb.value.x);
-  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.036, .052, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
+  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.024, .034, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
 }
 
 // ================= sound
