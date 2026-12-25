@@ -33,7 +33,7 @@ for (const [name, vp] of [['phone', PHONE], ['small', { ...PHONE, width: 360, he
   await tapBtn(page, '#dock [data-do=hop]'); await wait(380); check(await ev(page, () => __ink.hopT > 0), 'phone: Hop makes her hop'); await shot(page, 'phone-hop'); await wait(900);
   await tapBtn(page, '#dock [data-do=lull]'); await wait(1600); check(await ev(page, () => __ink.lullI > 0), 'phone: the moon button sings the lullaby'); await tapBtn(page, '#dock [data-do=lull]');
   const house = await spot(page, 'house'); check(!!house, 'phone: the little house is on screen'); if (house) { await page.touchscreen.tap(house.x, house.y); await wait(600); }
-  await tapBtn(page, '#dock [data-do=flat]'); for (let t = 0; t < 60 && await ev(page, () => __ink.rise > 0); t++) await wait(250); await wait(400); await shot(page, 'phone-paper');
+  check(await tapBtn(page, '#dock .u[data-do=flat]'), 'phone: Paper button'); for (let t = 0; t < 240 && await ev(page, () => __ink.rise > 0); t++) await wait(250); await wait(400); await shot(page, 'phone-paper');
   await tapBtn(page, '[data-do=more]'); await wait(400); await tapBtn(page, '#panel [data-do=mute]'); await wait(200); check(await ev(page, () => !__ink.A.on), 'phone: sound turns off from the menu'); await tapBtn(page, '#panel [data-do=mute]'); await tapBtn(page, '[data-do=more]'); await wait(300);
   await page.goBack().catch(() => {}); await wait(800); check(await ev(page, () => __ink.view), 'phone: back from the bunny goes to the tab before (' + await ev(page, () => __ink.view) + ')');
   check(!page.errors.length, `phone: no errors ${page.errors.join(' | ')}`); await page.context().close();

@@ -1354,7 +1354,7 @@ const bmat = (back, face) => { const m = new THREE.MeshStandardMaterial({ map: b
     s.fragmentShader = `uniform float uClose,uRim;uniform vec4 uE0,uE1;varying float vOZ;float bInk;
       vec2 lid(vec2 q,vec4 e){vec2 p=(q-e.xy)/e.zw;if(dot(p,p)>=1.)return q;float k=uClose;p.y=(p.y-k*.3*(1.-p.x*p.x))*(1.+9.*k)+k*.42;return e.xy+p*e.zw;}
       vec2 faceUv(vec2 uv){vec2 q=vec2(uv.x*${BW}.,(1.-uv.y)*${BH}.);q=lid(lid(q,uE0),uE1);return vec2(q.x/${BW}.,1.-q.y/${BH}.);}\n` + s.fragmentShader
-      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=texture2D(map,vUv).b;`)
+      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=mix(1.,texture2D(map,vUv).b,smoothstep(.22,.45,abs(vOZ)));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {float f=abs(dot(normal,normalize(vViewPosition)));bInk=max(bInk*smoothstep(.18,.5,abs(vOZ)),(1.-smoothstep(.15,.33,f))*uRim);
       diffuseColor.rgb*=mix(vec3(.97,.945,.915),vec3(.05,.035,.065),bInk);roughnessFactor=mix(.62,.14,bInk);}`); };
@@ -1376,7 +1376,7 @@ function inflate(k, round, M = [k]) { // a mesh for one traced piece: a grid ins
   cham(down_); cham(dout); let R = RU, R2 = 0; for (const v of down_) R2 = Math.max(R2, v); const bump = BUMP[k] || 0;
   const st = R2 > 30 ? 3 : 2, nx = Math.ceil(w / st) + 1, ny = Math.ceil(h / st) + 1, id = new Int32Array(nx * ny).fill(-1), hs = new Float32Array(nx * ny), XY = [];
   const at = (x, y, D) => D[Math.min(h - 1, y) * w + Math.min(w - 1, x)];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 4.5) continue; const d = Math.min(at(x, y, din), R) / R, d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length / 2; XY.push(x + x0, y + y0); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 2.2) continue; const d = Math.min(at(x, y, din), R) / R, d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length / 2; XY.push(x + x0, y + y0); }
   for (let pass = 0; pass < 2; pass++) { const c = hs.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (id[q] < 0 || !c[q]) continue; let s = 0, n = 0; for (const o of [q, q - 1, q + 1, q - nx, q + nx]) if (id[o] >= 0) { s += c[o]; n++; } hs[q] = s / n; } }
   const n = XY.length / 2, ix = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id[j * nx + i], b = id[j * nx + i + 1], c = id[(j + 1) * nx + i], d = id[(j + 1) * nx + i + 1];
     if (a >= 0 && b >= 0 && c >= 0 && d >= 0) ix.push(a, c, b, b, c, d); else if (a >= 0 && b >= 0 && c >= 0) ix.push(a, c, b); else if (b >= 0 && c >= 0 && d >= 0) ix.push(b, c, d); else if (a >= 0 && c >= 0 && d >= 0) ix.push(a, c, d); else if (a >= 0 && b >= 0 && d >= 0) ix.push(a, d, b); }
@@ -1401,7 +1401,7 @@ const LULL = [72, 77, 76, 72, 69, 72, 70, 74, 77, 76, 72, 67, 69, 72, 77, 81, 77
 // palette for her meadow: dusk while she's awake, deep blue night once she's asleep, the moon coming up as she drifts
 const BC = c => new THREE.Color(c), bt = o => ({ ...o, top: BC(o.top), hor: BC(o.hor), land: BC(o.land), hill: o.hill.map(BC), leaf: BC(o.leaf), sun: BC(o.sun), dir: new THREE.Vector3(...o.dir) });
 const BDUSK = bt({ top: '#33378a', hor: '#ffad92', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: 1, sky: .58, night: .3, dir: [.55, .07, -1], shade: .46 });
-const BNIGHT = bt({ top: '#050925', hor: '#24387e', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .2, -1], shade: .38 });
+const BNIGHT = bt({ top: '#050925', hor: '#24387e', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .13, -1], shade: .38 });
 const BT = bt({ top: '#000', hor: '#000', land: '#000', hill: ['#000', '#000', '#000'], leaf: '#000', sun: '#000', dir: [0, 0, 0], k: 1, sky: 1, night: 0, shade: 0 });
 let bSleep = 0, lullI = 0, asleep = false, lastNote = -9, happy = 0, lull = false, lullAt = 0, hopT = 0, bBlink = 0, bBlinkAt = 3, lamp = 0, lampOn = false, breath = 0, pet = null, bLight = 0;
 const mbox = (m, when = 0, v = .13) => { A.tone(hz(m), { v, t: 2.4, when, wet: true }); A.tone(hz(m) * 2, { v: v * .16, t: .7, when, wet: true }); A.tone(hz(m) * 5.4, { v: v * .05, t: .09, when, wet: true }); }; // a music-box tine
@@ -1645,7 +1645,7 @@ const hop = new Spring(170, 9), dent = new Spring(260, 10), pull = [new Spring(2
 const VIEW = {
   citadel: { bg: '#4a1a33', flatBg: '#c6bac2', at: [.1, 1.25, 0], th: -.72, ph: 1.33, fov: 44, hx: 3.75, hy: 3.9, sky: .16, sun: .6, rim: 1.5, exp: 1.1, sunAt: [-4, 9, -3], say: 'Press play, or hold down the black core' },
   panda: { bg: '#f0ae2c', flatBg: '#bdb7bb', at: [0, .15, .2], th: -.42, ph: 1.45, fov: 40, hx: 2.35, hy: 2.8, sky: .55, sun: 1.25, rim: 0, exp: 1.02, sunAt: [-2.6, 9, 4], say: 'Grab him anywhere and pull. He chimes.' },
-  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.05, FLOOR + .9, 0], th: -.55, ph: 1.36, fov: 40, hx: 2.15, hy: 1.35, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
+  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.3, FLOOR + .9, 0], th: -.55, ph: 1.36, fov: 40, hx: 2.15, hy: 1.35, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
   both: { bg: '#3d1530', at: [1.2, 2, 0], th: -1.57, ph: 1.4, fov: 44, hx: 3.6, hy: 4.2, sky: .07, sun: .16, rim: .5, exp: 1.15, sunAt: [-4, 9, -3], say: 'Press Show and watch him' } };
 const col = {}; for (const k in VIEW) col[k] = { bg: new THREE.Color(VIEW[k].bg), flat: new THREE.Color(VIEW[k].flatBg || VIEW[k].bg) }; const SUN0 = new THREE.Color('#fff1e6');
 const fit = flat => { const a = W / Hh, v = VIEW[view], t = Math.tan((flat ? 32 : v.fov) * Math.PI / 360); if (flat) return view === 'panda' ? Math.max(2.6 / t, 2.25 / (t * a)) : view === 'bunny' ? Math.max((BH * Q / 2 + .25) / t, (BW * Q / 2 + .2) / (t * a)) : Math.max(4.9 / t, 2.9 / (t * a)); return Math.max(v.hy * (Hh < 520 ? 1.16 : 1) / t, v.hx / (t * Math.max(a, .5))); }; // a short screen leaves room for the buttons above and below
