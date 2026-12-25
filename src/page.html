@@ -11,7 +11,7 @@
 @font-face{font-family:Figtree;font-weight:300 900;src:url(data:font/woff2;base64,{{font}}) format("woff2")}
 :root{color-scheme:dark;--glass:#1c0c1ae0;--on:#fff3ec;--dim:#fff3ecb0;--hot:#ff6a45;--hotink:#2a0c10;--t:max(12px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right))}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:#c6bac2;color:var(--on);font:500 15px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#c6bac2;color:var(--on);font:500 15px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;transition:opacity .2s}
 canvas:focus-visible{box-shadow:inset 0 0 0 3px var(--hot)}
 button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:manipulation}
@@ -66,20 +66,20 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 </style>
 </head><body data-view="citadel" data-skin="0">
 <canvas id="c" tabindex="0" aria-label="A 3D toy made from an ink drawing. Drag to turn it."></canvas>
-<header><div class="pill tabs"><button data-go="citadel" aria-pressed="true">Citadel</button><button data-go="panda" aria-pressed="false">Panda</button><button data-go="both" aria-pressed="false">Together</button></div>
-<div class="pill ic"><button data-do="mute" aria-label="Turn sound off"><span class="loud">{{icon volume-2}}</span><span class="quiet">{{icon volume-x}}</span></button><button data-do="more" aria-label="More" aria-expanded="false">{{icon sliders-horizontal}}</button></div></header>
+<header><div class="pill tabs"><button data-go="citadel" title="Citadel (1)" aria-pressed="true">Citadel</button><button data-go="panda" title="Panda (2)" aria-pressed="false">Panda</button><button data-go="both" title="Together (3)" aria-pressed="false">Together</button></div>
+<div class="pill ic"><button data-do="mute" aria-label="Turn sound off" title="Sound (M)"><span class="loud">{{icon volume-2}}</span><span class="quiet">{{icon volume-x}}</span></button><button data-do="more" aria-label="More" aria-expanded="false">{{icon sliders-horizontal}}</button></div></header>
 <p id="say" role="status">Loading</p>
 <div id="panel" inert>
 <div class="acts b1"><button data-do="smash">{{icon bomb}}<span>Smash</span></button><button data-do="toss">{{icon undo-2}}<span>Toss</span></button></div>
 <div class="row pb p0"><span>Skin</span><div class="skins" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div></div>
 <label class="row speed cb" for="speed"><span>Speed</span><output id="bpm" for="speed">118</output><input id="speed" type="range" min="70" max="170" value="118"></label>
-<button class="row cb" data-do="share">{{icon link}}<span>Copy a link to this beat</span></button><input id="link" readonly aria-label="Link to this beat">
+<button class="row cb" data-do="share">{{icon link}}<span>Copy a link to this beat</span></button><button class="row cb" data-do="mine" id="mine" hidden>{{icon undo-2}}<span>Back to my own beat</span></button><input id="link" readonly aria-label="Link to this beat">
 <button class="row" data-do="hide">{{icon eye-off}}<span>Hide the buttons</span></button>
 <button class="row solo p0" data-do="flat">{{icon file}}<span>Back to paper</span></button>
 <!--hosted--><button class="row" id="install" hidden>{{icon download}}<span>Install as an app</span></button><!--/hosted-->
 </div>
-<div id="dock"><button data-do="show" class="b" aria-pressed="false">{{icon clapperboard}}<span>Show</span></button><button data-do="remix" class="c b">{{icon shuffle}}<span>Remix</span></button><button data-do="erupt" class="c">{{icon flame}}<span>Erupt</span></button><button data-do="play" class="play c b" aria-pressed="false" aria-label="Play the beat"><i class="go">{{icon play}}</i><i class="halt">{{icon square}}</i></button><button data-do="erupt" class="b">{{icon flame}}<span>Erupt</span></button><button data-do="smash" class="c">{{icon bomb}}<span>Smash</span></button><button data-do="apart" class="c" aria-pressed="false">{{icon layers}}<span>Split</span></button><button data-do="cam" class="b">{{icon video}}<span>Camera</span></button><button data-do="toss" class="p">{{icon undo-2}}<span>Toss</span></button><div class="skins p" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div><button data-do="flat" class="p">{{icon file}}<span>Paper</span></button></div>
-<button id="pop" data-do="flat">{{icon rotate-3d}}<span>Pop it out</span></button>
+<div id="dock"><button data-do="show" class="b" title="Show (W)" aria-pressed="false">{{icon clapperboard}}<span>Show</span></button><button data-do="remix" class="c b" title="Remix (R)">{{icon shuffle}}<span>Remix</span></button><button data-do="erupt" class="c" title="Erupt (E)">{{icon flame}}<span>Erupt</span></button><button data-do="play" class="play c b" title="Play (Space)" aria-pressed="false" aria-label="Play the beat"><i class="go">{{icon play}}</i><i class="halt">{{icon square}}</i></button><button data-do="erupt" class="b" title="Erupt (E)">{{icon flame}}<span>Erupt</span></button><button data-do="smash" class="c" title="Smash (X)">{{icon bomb}}<span>Smash</span></button><button data-do="apart" class="c" title="Split (S)" aria-pressed="false">{{icon layers}}<span>Split</span></button><button data-do="cam" class="b" title="Camera (C)">{{icon video}}<span>Camera</span></button><button data-do="toss" class="p" title="Toss (Space)">{{icon undo-2}}<span>Toss</span></button><div class="skins p" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div><button data-do="flat" class="p" title="Paper (P)">{{icon file}}<span>Paper</span></button></div>
+<button id="pop" data-do="flat" title="Pop it out (P)">{{icon rotate-3d}}<span>Pop it out</span></button>
 <!--embed--><script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <!--/embed-->{{libs}}<script>
@@ -88,6 +88,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 </script>
 <script>
 {{app}}</script>
+<script>if (!window.__ink) { const s = document.getElementById('say'); s.textContent = 'This browser can\u2019t draw the 3D toys. Turn on hardware acceleration, or open the page in Chrome.'; s.classList.remove('gone'); }</script>
 <!--hosted--><script>
 { // installing and offline use, only where the page is really hosted
 const b = document.getElementById('install'), say = document.getElementById('say'); let ask = null;
