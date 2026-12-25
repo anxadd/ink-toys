@@ -149,7 +149,7 @@ const bmat = (back, face) => { const m = new THREE.MeshStandardMaterial({ map: b
     s.fragmentShader = `uniform float uClose,uRim;uniform vec4 uE0,uE1;varying float vOZ;float bInk;
       vec2 lid(vec2 q,vec4 e){vec2 p=(q-e.xy)/e.zw;if(dot(p,p)>=1.)return q;float k=uClose;p.y=(p.y-k*.3*(1.-p.x*p.x))*(1.+9.*k)+k*.42;return e.xy+p*e.zw;}
       vec2 faceUv(vec2 uv){vec2 q=vec2(uv.x*${BW}.,(1.-uv.y)*${BH}.);q=lid(lid(q,uE0),uE1);return vec2(q.x/${BW}.,1.-q.y/${BH}.);}\n` + s.fragmentShader
-      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=mix(1.,texture2D(map,vUv).b,smoothstep(.22,.45,abs(vOZ)));`)
+      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=texture2D(map,vUv).b;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {float f=abs(dot(normal,normalize(vViewPosition)));bInk=max(bInk*smoothstep(.18,.5,abs(vOZ)),(1.-smoothstep(.15,.33,f))*uRim);
       diffuseColor.rgb*=mix(vec3(.97,.945,.915),vec3(.05,.035,.065),bInk);roughnessFactor=mix(.62,.14,bInk);}`); };
@@ -171,7 +171,7 @@ function inflate(k, round, M = [k]) { // a mesh for one traced piece: a grid ins
   cham(down_); cham(dout); let R = RU, R2 = 0; for (const v of down_) R2 = Math.max(R2, v); const bump = BUMP[k] || 0;
   const st = R2 > 30 ? 3 : 2, nx = Math.ceil(w / st) + 1, ny = Math.ceil(h / st) + 1, id = new Int32Array(nx * ny).fill(-1), hs = new Float32Array(nx * ny), XY = [];
   const at = (x, y, D) => D[Math.min(h - 1, y) * w + Math.min(w - 1, x)];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 2.2) continue; const d = Math.min(at(x, y, din), R) / R, d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length / 2; XY.push(x + x0, y + y0); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; const od = at(x, y, dout); if (od > 6) continue; const di = at(x, y, din), d = Math.min(di ? di + 2.5 : Math.max(0, 2.5 - od), R + 2.5) / (R + 2.5), d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = (R + 2.5) * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length / 2; XY.push(x + x0, y + y0); }
   for (let pass = 0; pass < 2; pass++) { const c = hs.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (id[q] < 0 || !c[q]) continue; let s = 0, n = 0; for (const o of [q, q - 1, q + 1, q - nx, q + nx]) if (id[o] >= 0) { s += c[o]; n++; } hs[q] = s / n; } }
   const n = XY.length / 2, ix = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id[j * nx + i], b = id[j * nx + i + 1], c = id[(j + 1) * nx + i], d = id[(j + 1) * nx + i + 1];
     if (a >= 0 && b >= 0 && c >= 0 && d >= 0) ix.push(a, c, b, b, c, d); else if (a >= 0 && b >= 0 && c >= 0) ix.push(a, c, b); else if (b >= 0 && c >= 0 && d >= 0) ix.push(b, c, d); else if (a >= 0 && c >= 0 && d >= 0) ix.push(a, c, d); else if (a >= 0 && b >= 0 && d >= 0) ix.push(a, d, b); }
