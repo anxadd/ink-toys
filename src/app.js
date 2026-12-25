@@ -134,6 +134,115 @@ for (const e of ['earL', 'earR']) { const a = P[e], h = P.head; h.g.add(a.g); a.
 const zzz = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '58px "Gochi Hand",cursive'; x.fillStyle = '#fff'; x.fillText('z', 18, 46); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); s.visible = false; pan.add(s); return s; });
 
 const lp = new THREE.Vector3();
+// ================= bunny, inflated from the third drawing
+// She lies on her belly with her feet kicked up, beside a tiny house and three trees. Stroking her plays a
+// music-box lullaby one note at a time; the last note puts her to sleep and brings the night in with it.
+const [, , BW, BH] = BUN.box, BS = .72, Q = U * BS, BCX = 345, BGY = 302, bun = new THREE.Group(), bbody = new THREE.Group(); bun.position.y = FLOOR; scene.add(bun); bun.add(bbody);
+const BL = new Uint8Array(BW * BH); { let o = 0; for (let i = 0; i < BUN.runs.length; i += 2) { BL.fill(BUN.runs[i], o, o + BUN.runs[i + 1]); o += BUN.runs[i + 1]; } }
+const btex = new THREE.TextureLoader().load(BUN.tex); btex.anisotropy = 8;
+const BG = { uRim: { value: 0 }, uClose: { value: 0 }, uE0: { value: new THREE.Vector4(...BUN.eyes[0]) }, uE1: { value: new THREE.Vector4(...BUN.eyes[1]) }, uBP: { value: new THREE.Vector3(0, -50, 0) }, uBA: { value: 0 } };
+const bmat = (back, face) => { const m = new THREE.MeshStandardMaterial({ map: btex, roughness: .6, envMap: envP, envMapIntensity: .3, alphaTest: .5, alphaToCoverage: true });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, BG);
+    // a fingertip pressing into her as it strokes
+    s.vertexShader = 'uniform vec3 uBP;uniform float uBA;varying float vOZ;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;vOZ=normal.z;{vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float d=distance(wp,uBP);transformed-=normal*uBA*exp(-d*d*10.)/length(modelMatrix[0].xyz);}');
+    // closing her eyes squeezes the drawn ink of each eye into a sleepy curve, the same ink where it already sits
+    s.fragmentShader = `uniform float uClose,uRim;uniform vec4 uE0,uE1;varying float vOZ;float bInk;
+      vec2 lid(vec2 q,vec4 e){vec2 p=(q-e.xy)/e.zw;if(dot(p,p)>=1.)return q;float k=uClose;p.y=(p.y-k*.3*(1.-p.x*p.x))*(1.+9.*k)+k*.42;return e.xy+p*e.zw;}
+      vec2 faceUv(vec2 uv){vec2 q=vec2(uv.x*${BW}.,(1.-uv.y)*${BH}.);q=lid(lid(q,uE0),uE1);return vec2(q.x/${BW}.,1.-q.y/${BH}.);}\n` + s.fragmentShader
+      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=texture2D(map,vUv).b;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {float f=abs(dot(normal,normalize(vViewPosition)));bInk=max(bInk*smoothstep(.18,.5,abs(vOZ)),(1.-smoothstep(.15,.33,f))*uRim);
+      diffuseColor.rgb*=mix(vec3(.97,.945,.915),vec3(.05,.035,.065),bInk);roughnessFactor=mix(.62,.14,bInk);}`); };
+  return m; };
+const bFront = bmat(false, false), bBack = bmat(true, false), bFace = bmat(false, true);
+// each piece: label in the traced map, how round it puffs, and the joint it turns on (drawing pixels)
+const BODY = [5, 6, 7, 8], HEAD = [1, 4], BUMP = { 6: .55, 4: .6 }, BPART = { body: [5, .9, 380, 290, 0, BODY], paw: [6, .9, 335, 290, 0, BODY], head: [1, .82, 340, 238, 0, HEAD], earL: [2, .42, 222, 108, 'head'], earR: [3, .42, 392, 108, 'head'], bow: [4, .82, 303, 91, 'head', HEAD],
+  leg1: [7, .9, 520, 196, 0, BODY], leg2: [8, .9, 575, 215, 0, BODY], house: [9, .5, 42, 305, 'v'], tree1: [10, .55, 98, 292, 'v'], tree2: [11, .55, 132, 294, 'v'], tree3: [12, .55, 164, 291, 'v'] };
+const B = {}, pickB = [], bskin = [], bxy = (x, y) => [(x - BCX) * Q, -(y - BGY) * Q];
+function chamW(D, w, h) { const r2 = Math.SQRT2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (!v) continue; if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + r2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + r2); } D[i] = v; }
+  for (let y = h; y--;) for (let x = w; x--;) { const i = y * w + x; let v = D[i]; if (!v) continue; if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + r2); if (x) v = Math.min(v, D[i + w - 1] + r2); } D[i] = v; } }
+function inflate(k, round, M = [k]) { // a mesh for one traced piece: a grid inside its outline, puffed by how far each point is from the edge
+  let x0 = BW, y0 = BH, x1 = 0, y1 = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (BL[y * BW + x] === k) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const p = 6; x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(BW - 1, x1 + p); y1 = Math.min(BH - 1, y1 + p); const w = x1 - x0 + 1, h = y1 - y0 + 1, din = new Float32Array(w * h), dout = new Float32Array(w * h), down_ = new Float32Array(w * h);
+  let RU = 0; { const U_ = new Float32Array(BW * BH); for (let i = 0; i < BW * BH; i++) U_[i] = M.includes(BL[i]) ? 1e9 : 0; chamW(U_, BW, BH); for (let i = 0; i < BW * BH; i++) if (M.includes(BL[i])) RU = Math.max(RU, U_[i]); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) din[y * w + x] = U_[(y + y0) * BW + x + x0]; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, m = BL[(y + y0) * BW + x + x0] === k; down_[i] = m ? 1e9 : 0; dout[i] = m ? 0 : 1e9; }
+  const cham = D => { const r2 = Math.SQRT2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + r2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + r2); } D[i] = v; }
+    for (let y = h; y--;) for (let x = w; x--;) { const i = y * w + x; let v = D[i]; if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + r2); if (x) v = Math.min(v, D[i + w - 1] + r2); } D[i] = v; } };
+  cham(down_); cham(dout); let R = RU, R2 = 0; for (const v of down_) R2 = Math.max(R2, v); const bump = BUMP[k] || 0;
+  const st = R2 > 30 ? 3 : 2, nx = Math.ceil(w / st) + 1, ny = Math.ceil(h / st) + 1, id = new Int32Array(nx * ny).fill(-1), hs = new Float32Array(nx * ny), XY = [];
+  const at = (x, y, D) => D[Math.min(h - 1, y) * w + Math.min(w - 1, x)];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; const od = at(x, y, dout); if (od > 6) continue; const di = at(x, y, din), d = Math.min(di ? di + 2.5 : Math.max(0, 2.5 - od), R + 2.5) / (R + 2.5), d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = (R + 2.5) * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length / 2; XY.push(x + x0, y + y0); }
+  for (let pass = 0; pass < 2; pass++) { const c = hs.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (id[q] < 0 || !c[q]) continue; let s = 0, n = 0; for (const o of [q, q - 1, q + 1, q - nx, q + nx]) if (id[o] >= 0) { s += c[o]; n++; } hs[q] = s / n; } }
+  const n = XY.length / 2, ix = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id[j * nx + i], b = id[j * nx + i + 1], c = id[(j + 1) * nx + i], d = id[(j + 1) * nx + i + 1];
+    if (a >= 0 && b >= 0 && c >= 0 && d >= 0) ix.push(a, c, b, b, c, d); else if (a >= 0 && b >= 0 && c >= 0) ix.push(a, c, b); else if (b >= 0 && c >= 0 && d >= 0) ix.push(b, c, d); else if (a >= 0 && c >= 0 && d >= 0) ix.push(a, c, d); else if (a >= 0 && b >= 0 && d >= 0) ix.push(a, d, b); }
+  const half = s => { const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2); for (let v = 0; v < n; v++) { const x = XY[v * 2], y = XY[v * 2 + 1], [X, Y] = bxy(x, y), hh = hs[Math.round((y - y0) / st) * nx + Math.round((x - x0) / st)]; pos.set([X, Y, s * hh * Q], v * 3); uv.set([x / BW, 1 - y / BH], v * 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(s > 0 ? ix : ix.map((_, i) => ix[i - i % 3 + [0, 2, 1][i % 3]])); g.computeVertexNormals(); return g; };
+  return [half(1), half(-1)]; }
+for (const name in BPART) { const [k, round, px, py, under, M] = BPART[name], [gf, gb] = inflate(k, round, M), g = new THREE.Group(), hold = new THREE.Group(), [X, Y] = bxy(px, py);
+  const mf = new THREE.Mesh(gf, name === 'head' ? bFace : bFront), mb = new THREE.Mesh(gb, bBack); for (const m of [mf, mb]) { m.castShadow = true; m.userData.b = name; m.userData.pet = under !== 'v'; m.position.set(-X, -Y, 0); hold.add(m); pickB.push(m); }
+  g.add(hold); g.position.set(X, Y, 0); B[name] = { g, hold, x: X, y: Y, rz: new Spring(110, 6), ry: new Spring(60, 8), s: new Spring(160, 7) }; (under === 'v' ? bun : under ? B[under].g : bbody).add(g);
+  if (under === 'head') g.position.set(X - B.head.x, Y - B.head.y, 0); }
+// the paper she was drawn on, standing up, that folds down flat as she comes out of it
+const bHinge = new THREE.Group(), bDrawn = { value: 1 }; bHinge.position.set(0, -(BH - BGY) * Q, 0); bun.add(bHinge);
+const bPaper = new THREE.Mesh(new THREE.PlaneGeometry(BW * Q, BH * Q), new THREE.MeshStandardMaterial({ map: btex, emissive: '#ffffff', toneMapped: false, roughness: .95, envMapIntensity: 0, side: THREE.DoubleSide, transparent: true }));
+bPaper.material.onBeforeCompile = s => { s.uniforms.uDrawn = bDrawn; s.fragmentShader = 'uniform float uDrawn;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=mix(vec3(.94,.925,.9),vec3(.06,.045,.075),texture2D(map,vUv).r*uDrawn);diffuseColor.rgb*=pc;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=pc;'); };
+bPaper.position.set((BW / 2 - BCX) * Q, BH * Q / 2, 0); bPaper.receiveShadow = true; bHinge.add(bPaper);
+const BPC = [(BW / 2 - BCX) * Q, FLOOR + bHinge.position.y + BH * Q / 2]; // where the paper's middle is, for the camera
+// a warm light behind the little door, which comes on as night falls
+const door = new THREE.Sprite(new THREE.SpriteMaterial(add({ color: '#ffb35c', opacity: 0 }))); { const [X, Y] = bxy(45, 296); door.position.set(X - B.house.x, Y - B.house.y, .09); door.scale.setScalar(.5); B.house.g.add(door); }
+const sparks = points(80, .12, '#e3ecff'); cit.remove(sparks.p); bun.add(sparks.p); const sk = [...Array(80)].map(() => ({ l: 0 })); let skn = 0;
+// her lullaby, eight bars of three: F, F, B flat, C, F, D minor, C, F
+const LULL = [72, 77, 76, 72, 69, 72, 70, 74, 77, 76, 72, 67, 69, 72, 77, 81, 77, 74, 70, 72, 76, 77, 72, 65], BASS = [41, 41, 46, 48, 41, 50, 48, 41];
+// palette for her meadow: dusk while she's awake, deep blue night once she's asleep, the moon coming up as she drifts
+const BC = c => new THREE.Color(c), bt = o => ({ ...o, top: BC(o.top), hor: BC(o.hor), land: BC(o.land), hill: o.hill.map(BC), leaf: BC(o.leaf), sun: BC(o.sun), dir: new THREE.Vector3(...o.dir) });
+const BDUSK = bt({ top: '#33378a', hor: '#ffad92', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: 1, sky: .58, night: .3, dir: [.55, .07, -1], shade: .46 });
+const BNIGHT = bt({ top: '#050925', hor: '#24387e', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .13, -1], shade: .38 });
+const BT = bt({ top: '#000', hor: '#000', land: '#000', hill: ['#000', '#000', '#000'], leaf: '#000', sun: '#000', dir: [0, 0, 0], k: 1, sky: 1, night: 0, shade: 0 });
+let bSleep = 0, lullI = 0, asleep = false, lastNote = -9, happy = 0, lull = false, lullAt = 0, hopT = 0, bBlink = 0, bBlinkAt = 3, lamp = 0, lampOn = false, breath = 0, pet = null, bLight = 0;
+const mbox = (m, when = 0, v = .13) => { A.tone(hz(m), { v, t: 2.4, when, wet: true }); A.tone(hz(m) * 2, { v: v * .16, t: .7, when, wet: true }); A.tone(hz(m) * 5.4, { v: v * .05, t: .09, when, wet: true }); }; // a music-box tine
+const clockS = () => performance.now() / 1000;
+function lullNote(v = 1) { if (clockS() - lastNote < .11) return; lastNote = clockS(); A.wake(); const i = lullI % 24, n = A.ctx ? A.ctx.currentTime : 0, soft = asleep ? .5 : 1;
+  mbox(LULL[i], n, .13 * v * soft); if (i % 3 === 0) A.tone(hz(BASS[i / 3]), { v: .07 * soft, t: 2.8, when: n, wet: true }); happy = Math.min(1, happy + .28); B.bow.s.kick(1.2);
+  lullI++; if (lullI >= 24) { lullI = 0; if (!asleep) fallAsleep(); } }
+function fallAsleep() { asleep = true; setLull(false); A.tone(196, { f2: 147, t: 1.6, v: .05, wet: true }); say('She’s asleep. Tap her to wake her.', 3600); }
+function wakeUp() { asleep = false; lullI = 0; bBlink = 0; B.earL.rz.kick(8); B.earR.rz.kick(-8); B.head.rz.kick(-2); hopKick = 1; if (A.ctx) [77, 81, 84].forEach((m, i) => mbox(m, A.ctx.currentTime + i * .06, .09)); }
+let hopKick = 0;
+const setLull = v => { lull = v; lullAt = 0; each('lull', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the lullaby' : 'Sing her the lullaby'); }); };
+function bHop() { if (!up) setUp(true); if (asleep) wakeUp(); if (hopT) return; hopT = .0001; A.tone(330, { f2: 520, t: .22, v: .07 }); }
+function spark(p, up_ = .5) { const q = sk[skn = (skn + 1) % sk.length]; bun.worldToLocal(tmp.copy(p)); Object.assign(q, { x: tmp.x + (Math.random() - .5) * .15, y: tmp.y, z: tmp.z + .05, v: up_ * (.6 + Math.random() * .8), w: Math.random() * 6, l: 1 }); }
+function petAt(p) { BG.uBP.value.copy(p); spark(p); }
+function petMove(e) { const dx = e.clientX - pet.x, l = Math.hypot(dx, e.clientY - pet.y); pet.x = e.clientX; pet.y = e.clientY; pet.moved += l; idle = 0;
+  aim(e); const h = ray.intersectObjects(pickB, false)[0]; pet.on = !!(h && h.object.userData.pet); if (!pet.on) return;
+  petAt(h.point); pet.acc += l; if (pet.moved > 9) quiet(); B.head.ry.kick(Math.max(-1, Math.min(1, dx * .03))); while (pet.acc >= 40) { pet.acc -= 40; lullNote(); } }
+function tapB(h, n) { A.wake(); const t = A.ctx ? A.ctx.currentTime : 0; if (asleep && BPART[n][4] !== 'v') { wakeUp(); return; }
+  if (n === 'house') { lampOn = !lampOn; mbox(84, t, .08); mbox(lampOn ? 88 : 79, t + .12, .07); return; }
+  if (n.startsWith('tree')) { B[n].rz.kick(h.point.x > B[n].g.getWorldPosition(tmp).x ? -6 : 6); mbox([79, 81, 84][n.slice(4) - 1], t, .1); for (let i = 0; i < 6; i++) spark(h.point, 1.2); return; }
+  happy = Math.min(1, happy + .3); bBlink = 1;
+  if (n.startsWith('ear')) { B[n].rz.kick(n === 'earL' ? 9 : -9); mbox(81, t); } else if (n === 'bow') { B.bow.s.kick(5); mbox(84, t); } else if (n === 'head') { B.head.rz.kick(2); mbox(77, t); }
+  else if (n.startsWith('leg')) { B[n].rz.kick(6); mbox(n === 'leg1' ? 72 : 76, t); } else { B.leg1.rz.kick(4); B.leg2.rz.kick(-4); mbox(69, t); } }
+function bunnyStep(dt, e) {
+  if (lull && !asleep && clockS() - lullAt > .46 + bSleep * .2) { lullAt = clockS(); lullNote(.9); }
+  if (!asleep && !lull && !pet && lullI && clockS() - lastNote > 5) { lastNote = clockS() - 3.9; lullI--; } // left alone half asleep, she slowly perks back up
+  const to = asleep ? 1 : lullI / 24; bSleep += (to - bSleep) * Math.min(1, dt * (to < bSleep ? 2.5 : 1.1)); happy *= Math.exp(-dt * .6);
+  if (!asleep && time > bBlinkAt) { bBlink = 1; bBlinkAt = time + 2 + Math.random() * 3.5; } bBlink = Math.max(0, bBlink - dt * 6);
+  const s = calm ? to : bSleep; BG.uClose.value = Math.max(Math.pow(s, 1.6), happy * .34, Math.sin(Math.min(1, bBlink) * Math.PI)) * e;
+  BG.uBA.value += ((pet && pet.on ? .05 : 0) - BG.uBA.value) * Math.min(1, dt * 14); BG.uRim.value = e;
+  for (const c of ['top', 'hor', 'land', 'leaf', 'sun']) BT[c].lerpColors(BDUSK[c], BNIGHT[c], s); BT.hill.forEach((c, i) => c.lerpColors(BDUSK.hill[i], BNIGHT.hill[i], s)); BT.dir.lerpVectors(BDUSK.dir, BNIGHT.dir, s); for (const c of ['k', 'sky', 'night', 'shade']) BT[c] = lerp(BDUSK[c], BNIGHT[c], s);
+  // happy, she kicks her feet; sleepy, they sink down and her ears droop
+  const kick = calm ? 0 : happy * (1 - s * .7) * .26, w = time * 5.2; B.leg1.rz.to = -.5 * s + kick * Math.sin(w); B.leg2.rz.to = -.42 * s + kick * Math.sin(w + 2.4); B.earL.rz.to = .26 * s; B.earR.rz.to = -.26 * s; B.head.rz.to = .07 * s;
+  angles(); B.head.ry.to = up && !asleep ? Math.max(-.3, Math.min(.3, (sph.theta + .5) * .3)) : 0;
+  let lift = 0, tilt = 0; if (hopT) { hopT += dt / .85; if (hopT >= 1) { hopT = 0; hopKick = 1; A.tone(110, { f2: 55, t: .3, v: .3 }); B.earL.rz.kick(7); B.earR.rz.kick(-7); for (let i = 0; i < 8; i++) spark(B.body.g.getWorldPosition(tmp).setY(FLOOR + .05), .4); } else { lift = Math.sin(hopT * Math.PI) * 1.05; tilt = Math.sin(hopT * Math.PI * 2) * .13; B.leg1.rz.to += .5 * Math.sin(hopT * Math.PI); B.leg2.rz.to += .45 * Math.sin(hopT * Math.PI); } }
+  if (hopKick) { B.body.s.kick(-6); hopKick = 0; } const sq = Math.max(-.4, B.body.s.step(dt));
+  breath += dt * lerp(2.3, 1.15, s); const br = calm ? 0 : Math.sin(breath) * lerp(.012, .022, s);
+  bbody.position.y = lift; bbody.rotation.z = tilt; bbody.scale.set(1 - sq * .25, 1 + sq * .45 + br, 1);
+  const puff = Math.max(.02, e * (1 + (up ? Math.sin(clamp01(rise) * Math.PI) * .2 : 0)));
+  for (const n in B) { const p = B[n]; p.g.rotation.set(0, p.ry.step(dt) * e * .5, p.rz.step(dt) * (n === 'head' ? .4 : n.startsWith('tree') ? .5 : 1) * e); p.hold.scale.z = puff; p.hold.position.z = (1 - e) * .03; p.hold.visible = rise > .004; if (n === 'bow') { const k = 1 + p.s.step(dt) * .35; p.hold.scale.x = p.hold.scale.y = k; } }
+  lamp += ((lampOn || s > .55 ? 1 : 0) - lamp) * Math.min(1, dt * 2); door.material.opacity = lamp * e * (.85 + Math.sin(time * 9) * .04 + Math.sin(time * 23) * .03);
+  for (let i = 0; i < sk.length; i++) { const q = sk[i]; if (q.l > 0) { q.l -= dt * .55; q.y += q.v * dt; q.x += Math.sin(time * 2 + q.w) * .12 * dt; } sparks.a.set(q.l > 0 ? [q.x, q.y, q.z] : [0, -50, 0], i * 3); } sparks.touch(); sparks.p.material.opacity = e * .9; sparks.p.material.color.set(s > .5 ? '#ffe2a0' : '#e3ecff');
+  bHinge.rotation.x = -Math.PI / 2 * e; bDrawn.value = rise > .004 ? 0 : 1; const m = bPaper.material; m.color.setScalar(e * .8); m.emissive.setScalar(1 - e); m.opacity = 1 - ease(clamp01((e - .5) / .5)); bPaper.visible = m.opacity > .01;
+  for (const q of [bFront, bBack, bFace]) q.envMapIntensity = lerp(.1, .3, e) * lerp(1, .5, s);
+}
+
 // ================= worlds
 // Low-poly scenery drawn with one small shader: flat facets, one light, mist that takes the colour of the horizon.
 const rnd = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(20261), C = c => new THREE.Color(c);
@@ -253,25 +362,25 @@ const landM = scenery('#8fa63c', { far: .017, rise: false }), grassM = scenery('
 { const pos = [], col = [], tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) col.push(...k); }; // one stalk: ringed segments, then drooping sprays of leaves
   const sg = 9, H1 = 1.05; for (let s = 0; s < sg; s++) { const r0 = .1 * (1 - s * .06), r1 = r0 * .93, y0 = s * H1, y1 = y0 + H1 * .965, k = .95 + .15 * (s % 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, b = (i + 1) / 6 * 6.283, p = (r, t, y) => [Math.cos(t) * r, y, Math.sin(t) * r], c1 = [1.5 * k, 1.35 * k, .9 * k], c2 = [.6, .75, .5]; tri(p(r0, a, y0), p(r1, a, y1), p(r0, b, y0), c1); tri(p(r0, b, y0), p(r1, a, y1), p(r1, b, y1), c1); tri(p(r1, a, y1), p(r1 * 1.18, a, y1 + .02), p(r1, b, y1), c2); tri(p(r1, b, y1), p(r1 * 1.18, a, y1 + .02), p(r1 * 1.18, b, y1 + .02), c2); } }
   for (let i = 0; i < 46; i++) { const y = 3 + h1(i) * 6.6, a = h1(i + 50) * 6.283, l = .75 + h1(i + 20) * .7, w = .085, o = .12 + h1(i + 70) * .75, dx = Math.cos(a), dz = Math.sin(a), b = [dx * o, y, dz * o], t = [dx * (o + l), y - l * (.35 + h1(i) * .6), dz * (o + l)], c = [dx * (o + l * .4), y + .04, dz * (o + l * .4)], s = .75 + h1(i + 5) * .6, k = [s, s * 1.05, s * .8]; tri(b, [c[0] - dz * w, c[1], c[2] + dx * w], t, k); tri(b, t, [c[0] + dz * w, c[1], c[2] - dx * w], k); }
-  const L1 = []; for (let i = 0; i < 92 && L1.length < 62; i++) { const a = h1(i) * 6.283, r = 5 + Math.pow(h1(i + 31), 1.4) * 15, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z < -2 && Math.abs(Math.atan2(z, x) - Math.atan2(-1, .3)) < .3) continue; const s = .75 + h1(i + 12) * .5; L1.push([x, -.05, z, s * 1.15, s, h1(i + 8) * 6, (h1(i + 4) - .5) * .13]); } inst(soup(pos, col), leafM, L1, grove); }
+  const L1 = []; for (let i = 0; i < 92 && L1.length < 62; i++) { const a = h1(i) * 6.283, r = 5 + Math.pow(h1(i + 31), 1.4) * 15, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z < -2 && Math.abs(Math.atan2(z, x) - Math.atan2(-1, .3)) < .3) continue; const s = .75 + h1(i + 12) * .5; L1.push([x, -.05, z, s * 1.15, s, h1(i + 8) * 6, (h1(i + 4) - .5) * .13]); } bamboo = inst(soup(pos, col), leafM, L1, grove); }
 { const pos = [], col = []; for (let i = 0; i < 5; i++) { const a = i * 1.257, x = Math.cos(a) * .07, z = Math.sin(a) * .07, l = 1.6 + (i % 2) * .5; pos.push(x - .035, 0, z, x + .035, 0, z, x * l * 1.7, .2 + .14 * h1(i), z * l * 1.7); col.push(.7, .75, .55, .7, .75, .55, 1.3, 1.35, .9); }
   const G1 = []; for (let i = 0; i < 620; i++) { const a = h1(i + .5) * 6.283, r = 1.4 + Math.pow(h1(i + 11), 1.3) * 13, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 2.35 && z > -1 && z < 1.3) continue; const s = .7 + h1(i + 2) * .9; G1.push([x, 0, z, s, s, a * 9]); } inst(soup(pos, col), grassM, G1, grove);
   const fp = [], fc = [], P1 = (k, y, r) => [Math.cos(k) * r, y, Math.sin(k) * r]; fp.push(-.008, 0, 0, .008, 0, 0, 0, .3, 0); fc.push(.3, .5, .2, .3, .5, .2, .3, .5, .2); for (let i = 0; i < 5; i++) { fp.push(0, .3, 0, ...P1(i * 1.257, .37, .085), ...P1(i * 1.257 + 1, .37, .085)); fc.push(1, .75, .3, 1, .32, .2, 1, .32, .2); }
   const F1 = []; for (let i = 0; i < 70; i++) { const c = i % 9, a = c * .7 + .3, r = 3.2 + h1(c) * 4, x = Math.cos(a) * r + (h1(i + 3) - .5) * 1.6, z = Math.sin(a) * r + (h1(i + 6) - .5) * 1.6; if (Math.abs(x) < 2.4 && z > -1 && z < 1.4) continue; F1.push([x, 0, z, .8 + h1(i) * .5, .8 + h1(i + 1) * .5, i]); } inst(soup(fp, fc), flowerM = scenery('#ffffff', { sway: .25, far: .017 }), F1, grove);
   inst(rock(7, [[1.08, 0], [.86, .3], [.5, .58], [.02, .7]], 21), rockM = scenery('#a08a78', { far: .017 }), [[-3.1, -.05, -1.6, .7, .8, 1], [-3.7, -.05, -.9, .4, .5, 2], [3.3, -.05, -1.9, .95, 1.1, 3], [4.2, -.05, -1.2, .45, .5, 4], [-5.5, -.05, 2.8, .6, .6, 5], [5.4, -.05, 3, .7, .6, 6]], grove); }
-var flowerM, rockM;
+var flowerM, rockM, bamboo;
 const shade = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShadowMaterial({ color: '#2a2410', opacity: .35 })); shade.rotation.x = -Math.PI / 2; shade.position.y = .004; shade.receiveShadow = true; grove.add(shade);
 // what drifts through the air: leaves by day, fireflies after dark
 const motes = points(60, .16, '#ffe9a0'); cit.remove(motes.p); grove.add(motes.p); const mo = [...Array(60)].map((_, i) => ({ a: h1(i) * 6.283, r: 1.8 + h1(i + 5) * 7, y: h1(i + 9) * 5, s: .15 + h1(i + 2) * .3 }));
 const lcur = { ...TIMES[0], top: TIMES[0].top.clone(), hor: TIMES[0].hor.clone(), land: TIMES[0].land.clone(), hill: TIMES[0].hill.map(c => c.clone()), leaf: TIMES[0].leaf.clone(), sun: TIMES[0].sun.clone(), dir: TIMES[0].dir.clone() }, auC = C('#ff7a2e'); let auK = 0, ring = 9;
 function worldStep(dt, e) {
-  const night = view !== 'panda', on = rise > .004, t = night ? NIGHT : lcur, S1 = SKYU; lake.visible = night && on; grove.visible = !night && on; W0.uT.value = time; W0.uGrow.value = e; W0.uMid.value.set(night ? 1 : 0, 0);
-  if (!night) { const T = TIMES[G.uSkin.value], k = Math.min(1, dt * 3); for (const c of ['top', 'hor', 'land', 'leaf', 'sun', 'dir']) lcur[c].lerp(T[c], k); lcur.hill.forEach((c, i) => c.lerp(T.hill[i], k)); for (const c of ['k', 'sky', 'night', 'shade']) lcur[c] = lerp(lcur[c], T[c], k); landM.uniforms.uTint.value.copy(lcur.land); grassM.uniforms.uTint.value.copy(lcur.land); leafM.uniforms.uTint.value.copy(lcur.leaf); hillM.forEach((m, i) => m.uniforms.uTint.value.copy(lcur.hill[i])); const dim = lerp(1, .45, lcur.night); flowerM.uniforms.uTint.value.setScalar(lerp(1, .6, lcur.night)); rockM.uniforms.uTint.value.setRGB(.36 * dim, .27 * dim, .22 * dim); W0.uSun.value.set(-.25, .75, .6).normalize(); shade.material.opacity = .38 * e;
+  const night = inC(), on = rise > .004, t = night ? NIGHT : lcur, S1 = SKYU; lake.visible = night && on; grove.visible = !night && on; W0.uT.value = time; W0.uGrow.value = e; W0.uMid.value.set(night ? 1 : 0, 0);
+  if (!night) { const T = view === 'bunny' ? BT : TIMES[G.uSkin.value], k = Math.min(1, dt * 3); for (const c of ['top', 'hor', 'land', 'leaf', 'sun', 'dir']) lcur[c].lerp(T[c], k); lcur.hill.forEach((c, i) => c.lerp(T.hill[i], k)); for (const c of ['k', 'sky', 'night', 'shade']) lcur[c] = lerp(lcur[c], T[c], k); landM.uniforms.uTint.value.copy(lcur.land); grassM.uniforms.uTint.value.copy(lcur.land); leafM.uniforms.uTint.value.copy(lcur.leaf); hillM.forEach((m, i) => m.uniforms.uTint.value.copy(lcur.hill[i])); const dim = lerp(1, .45, lcur.night); flowerM.uniforms.uTint.value.setScalar(lerp(1, .6, lcur.night)); rockM.uniforms.uTint.value.setRGB(.36 * dim, .27 * dim, .22 * dim); W0.uSun.value.set(-.25, .75, .6).normalize(); shade.material.opacity = .38 * e;
     motes.p.material.color.copy(lcur.night > .3 ? auC.set('#ffd873') : auC.set('#fff2c0')); motes.p.material.opacity = e * lerp(.5, 1, lcur.night); mo.forEach((q, i) => { q.a += dt * .05 * q.s; const y = (q.y + time * q.s * .4) % 5; motes.a.set([Math.cos(q.a) * q.r + Math.sin(time * .7 + i) * .3, y + .15, Math.sin(q.a) * q.r], i * 3); }); motes.touch(); }
   else { auK += ((S.play ? 1 : 0) * .8 + blast * .5 - auK) * Math.min(1, dt * 3); S1.uAur.value.lerp(auC.set(blast > .3 ? '#ff6a2a' : gems[S.chord].hue), Math.min(1, dt * 5)); S1.uAurK.value = Math.min(1, auK); W0.uPulse.value = thump * .8 + blast * 1.6; W0.uPulseC.value.copy(S1.uAur.value); W0.uSun.value.copy(S1.uOrb.value).setY(.45).normalize(); basalt.emissiveIntensity = (.35 + thump * .9 + blast * 1.6) * e; ring += dt; if (thump > .97) ring = .32; water.material.uniforms.uRing.value = ring; water.material.uniforms.uRef.value += ((mirrorOn ? 1 : 0) - water.material.uniforms.uRef.value) * .1;
     for (let i = 0; i < LN; i++) { const q = li[i]; if (q.f) { la.set([q.x, q.y * e + (1 - e) * -3, q.z], i * 3); continue; } q.y += q.s * dt; if (q.y > 13) q.y = LAKE; la.set([q.x + Math.sin(time * .3 + q.a) * .6, q.y + thump * .06 - (1 - e) * 6, q.z + Math.cos(time * .25 + q.a * 2) * .6], i * 3); } lg.attributes.position.needsUpdate = true; lanterns.material.opacity = e; }
   if (night) S1.uOrb.value.set(...(view === 'both' ? [1, .075, .05] : [.6, .07, -.8])); else S1.uOrb.value.copy(lcur.dir); if (night) peaks.rotation.y = -Math.atan2(S1.uOrb.value.z, S1.uOrb.value.x);
-  S1.uOrbR.value = night ? .115 : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
+  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.036, .052, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
 }
 
 // ================= sound
@@ -331,16 +440,17 @@ const hop = new Spring(170, 9), dent = new Spring(260, 10), pull = [new Spring(2
 const VIEW = {
   citadel: { bg: '#4a1a33', flatBg: '#c6bac2', at: [.1, 1.25, 0], th: -.72, ph: 1.33, fov: 44, hx: 3.75, hy: 3.9, sky: .16, sun: .6, rim: 1.5, exp: 1.1, sunAt: [-4, 9, -3], say: 'Press play, or hold down the black core' },
   panda: { bg: '#f0ae2c', flatBg: '#bdb7bb', at: [0, .15, .2], th: -.42, ph: 1.45, fov: 40, hx: 2.35, hy: 2.8, sky: .55, sun: 1.25, rim: 0, exp: 1.02, sunAt: [-2.6, 9, 4], say: 'Grab him anywhere and pull. He chimes.' },
+  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.3, FLOOR + .9, 0], th: -.55, ph: 1.36, fov: 40, hx: 2.15, hy: 1.35, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
   both: { bg: '#3d1530', at: [1.2, 2, 0], th: -1.57, ph: 1.4, fov: 44, hx: 3.6, hy: 4.2, sky: .07, sun: .16, rim: .5, exp: 1.15, sunAt: [-4, 9, -3], say: 'Press Show and watch him' } };
 const col = {}; for (const k in VIEW) col[k] = { bg: new THREE.Color(VIEW[k].bg), flat: new THREE.Color(VIEW[k].flatBg || VIEW[k].bg) }; const SUN0 = new THREE.Color('#fff1e6');
-const fit = flat => { const a = W / Hh, v = VIEW[view], t = Math.tan((flat ? 32 : v.fov) * Math.PI / 360); if (flat) return view === 'panda' ? Math.max(2.6 / t, 2.25 / (t * a)) : Math.max(4.9 / t, 2.9 / (t * a)); return Math.max(v.hy * (Hh < 520 ? 1.16 : 1) / t, v.hx / (t * Math.max(a, .5))); }; // a short screen leaves room for the buttons above and below
+const fit = flat => { const a = W / Hh, v = VIEW[view], t = Math.tan((flat ? 32 : v.fov) * Math.PI / 360); if (flat) return view === 'panda' ? Math.max(2.6 / t, 2.25 / (t * a)) : view === 'bunny' ? Math.max((BH * Q / 2 + .25) / t, (BW * Q / 2 + .2) / (t * a)) : Math.max(4.9 / t, 2.9 / (t * a)); return Math.max(v.hy * (Hh < 520 ? 1.16 : 1) / t, v.hx / (t * Math.max(a, .5))); }; // a short screen leaves room for the buttons above and below
 const sph = new THREE.Spherical(), tmp = new THREE.Vector3(); let fly = null;
 const angles = () => sph.setFromVector3(tmp.copy(camera.position).sub(controls.target));
 function go(theta, phi, r, to, secs, free = true) { angles(); let d = (theta - sph.theta) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; fly = { a: sph.clone(), th: sph.theta + d, phi, r, from: controls.target.clone(), to: new THREE.Vector3(...to), t: 0, secs: calm ? .01 : secs, free }; }
 controls.addEventListener('start', () => { idle = 0; if (show_) setShow(false); if (fly && fly.free) fly = null; quiet(); });
 let sayT = 0, greet = ''; const say = (t, ms = 1600) => { $('say').textContent = t; $('say').classList.remove('gone'); clearTimeout(sayT); sayT = setTimeout(quiet, ms); };
 const quiet = () => $('say').classList.add('gone');
-const inC = () => view !== 'panda', inP = () => view !== 'citadel';
+const inC = () => view === 'citadel' || view === 'both', inP = () => view === 'panda' || view === 'both';
 
 // Cameras for the shared scene: where to look, where from, and how much width has to fit
 const CAMS = [['Wide'], ['Inside', [1.4, 1.75, .75], -1.79, 1.9, 0, 66, 3.9], ['Face', [2.9, 3.25, 1.0], -1.75, 1.62, 1.75], ['Above', [.9, .5, 0], -1.57, .5, 4], ['Side', [1.5, 1.6, .4], -.62, 1.3, 3.6]];
@@ -358,7 +468,7 @@ function remix() { setSpeed([95, 105, 118, 133][Math.random() * 4 | 0]); beads.f
 function doErupt() { if (!up) setUp(true); if (erupt) return; setApart(false); erupt = .0001; if (A.ctx) { const n = A.ctx.currentTime; A.boom(n, 1, .5, 60, 240); A.boom(n + .9, 3, .9, 1800, 70); A.tone(70, { f2: 26, t: 2.4, v: .6, when: n + .9 }); } }
 
 function setUp(v, secs, auto) { up = v; riseTo = v ? 1 : 0; idle = 0; document.body.classList.toggle('up', v); document.body.classList.toggle('flat', !v); if (!auto) shut(); // the rise after a tab change leaves a menu opened meanwhile alone if (!v) { setApart(false); setPlay(false); smash = 0; wave = 0; flip = 0; erupt = 0; }
-  const o = VIEW[view]; lens = v ? o.fov : 32; if (v) go(o.th, o.ph, fit(false), o.at, secs || 2); else go(0, view === 'panda' ? Math.PI / 2 : .001, fit(true), view === 'panda' ? [0, 0, 0] : [.1, 0, 0], 1.5, false); }
+  const o = VIEW[view]; lens = v ? o.fov : 32; if (v) go(o.th, o.ph, fit(false), o.at, secs || 2); else go(0, view === 'citadel' ? .001 : Math.PI / 2, fit(true), view === 'panda' ? [0, 0, 0] : view === 'bunny' ? [BPC[0], BPC[1], 0] : [.1, 0, 0], 1.5, false); }
 function setApart(v) { if (apart === v) return; apart = v; label('apart', v ? 'Join' : 'Split', v); units.forEach(u => { u.y.to = v ? LIFT[u.k] : 0; });
   if (up) { const o = VIEW[view]; angles(); go(sph.theta, v ? 1.3 : o.ph, fit(false) * (v ? 1.15 : 1), v ? [0, 2, 0] : o.at, 1.3); } }
 function setPlay(v) { S.play = v; if (!v && show_) setShow(false); each('play', b => { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Stop the beat' : 'Play the beat'); }); if (v) { S.step = S.bar = 0; S.hold = 0; S.chord = 0; S.q.length = 0; S.next = clock() + .08; } else S.q.length = 0; }
@@ -367,10 +477,10 @@ function show(v) {
   cv.style.opacity = 0;
   setTimeout(() => {
     setApart(false); setPlay(false); smash = flip = wave = erupt = shake = 0; cam = 0; lens = camera.fov = v === 'both' ? VIEW.both.fov : 32; camera.updateProjectionMatrix(); controls.maxPolarAngle = 1.53; rise = 0; dirty = 3; grab = null; pull.forEach(p => { p.x = p.v = p.to = 0; });
-    cit.visible = inC(); pan.visible = inP(); hinge.visible = v === 'panda'; sun.position.set(...VIEW[v].sunAt);
+    cit.visible = inC(); pan.visible = inP(); hinge.visible = v === 'panda'; bun.visible = v === 'bunny'; bamboo.visible = v !== 'bunny'; hills.rotation.y = v === 'bunny' ? -Math.atan2(BNIGHT.dir.z, BNIGHT.dir.x) : -Math.atan2(-1, .12); pet = null; hopT = 0; setLull(false); sun.position.set(...VIEW[v].sunAt);
     const big = v === 'both' ? 1.55 : 1; pan.scale.setScalar(big); pan.position.set(big > 1 ? 3.75 : 0, big > 1 ? -FLOOR * big : 0, big > 1 ? .1 : 0); pan.rotation.y = big > 1 ? -Math.PI / 2 : 0; G.uS.value = big;
-    pickP.forEach(m => { m.castShadow = v === 'panda'; }); if (renderer.getPixelRatio() !== cap()) { renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } rim.visible = v !== 'panda'; // unused lights cost pixels
-    fly = null; const flatV = v === 'panda'; if (v === 'both') { controls.target.set(...VIEW.both.at); camera.position.setFromSphericalCoords(fit(false) * 1.25, .8, -2.1).add(controls.target); } else { controls.target.set(flatV ? 0 : .1, 0, 0); camera.position.copy(controls.target).add(flatV ? tmp.set(0, 0, fit(true)) : tmp.set(0, fit(true), .016)); }
+    pickP.forEach(m => { m.castShadow = v === 'panda'; }); if (renderer.getPixelRatio() !== cap()) { renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); } rim.visible = inC(); // unused lights cost pixels
+    fly = null; const flatV = v !== 'citadel'; if (v === 'both') { controls.target.set(...VIEW.both.at); camera.position.setFromSphericalCoords(fit(false) * 1.25, .8, -2.1).add(controls.target); } else { if (v === 'bunny') controls.target.set(BPC[0], BPC[1], 0); else controls.target.set(flatV ? 0 : .1, 0, 0); camera.position.copy(controls.target).add(flatV ? tmp.set(0, 0, fit(true)) : tmp.set(0, fit(true), .016)); }
     camera.lookAt(controls.target); controls.minAzimuthAngle = v === 'both' ? -2.7 : -Infinity; controls.maxAzimuthAngle = v === 'both' ? -.45 : Infinity;
     up = false; document.body.classList.remove('up', 'flat'); say(greet || VIEW[v].say, 6000); greet = ''; cv.style.opacity = 1;
     setTimeout(() => { if (view === v && !up) setUp(true, 2.3, true); }, calm || v === 'both' ? 0 : 650);
@@ -382,17 +492,18 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.
 const aim = e => { const b = cv.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(ndc, camera); };
 document.addEventListener('pointerdown', e => { if (e.target !== cv) return; fingers.add(e.pointerId); idle = 0;
   if (fingers.size > 1) { down = null; letGo(); return; }
-  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = down.t;
-  if (h && h.object.userData.n && up && rise > .9) { grab = { n: h.object.userData.n, p: h.point.clone(), id: e.pointerId }; G.uP.value.copy(h.point); plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }, true);
-document.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; aim(e); if (!ray.ray.intersectPlane(plane, hitP)) return; hitP.sub(grab.p); const l = hitP.length(), m = 2.1 * G.uS.value; hitP.multiplyScalar(l ? m * (1 - Math.exp(-l / m)) / l : 0); [hitP.x, hitP.y, hitP.z].forEach((v, i) => { pull[i].to = v; }); grab.l = l / G.uS.value; idle = 0;
+  shut(); aim(e); const h = ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : []), ...(view === 'bunny' ? pickB : [])], false)[0]; down = { x: e.clientX, y: e.clientY, t: performance.now(), h }; if (h && h.object.userData.u === core && up) hold = down.t;
+  if (h && h.object.userData.n && up && rise > .9) { grab = { n: h.object.userData.n, p: h.point.clone(), id: e.pointerId }; G.uP.value.copy(h.point); plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
+  if (h && h.object.userData.pet && up && rise > .9) { pet = { id: e.pointerId, x: e.clientX, y: e.clientY, acc: 0, moved: 0, on: true }; petAt(h.point); controls.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }, true);
+document.addEventListener('pointermove', e => { if (pet && e.pointerId === pet.id) { petMove(e); return; } if (!grab || e.pointerId !== grab.id) return; aim(e); if (!ray.ray.intersectPlane(plane, hitP)) return; hitP.sub(grab.p); const l = hitP.length(), m = 2.1 * G.uS.value; hitP.multiplyScalar(l ? m * (1 - Math.exp(-l / m)) / l : 0); [hitP.x, hitP.y, hitP.z].forEach((v, i) => { pull[i].to = v; }); grab.l = l / G.uS.value; idle = 0;
   if (grab.l > .18) { const k = Math.min(11, Math.floor((grab.l - .18) * 5.5)); if (k !== grab.k) { A.wake(); grab.k = k; A.chime(scale(k), 0, .15); } mouthTo = Math.min(1.2, .35 + grab.l * .5); mouthT = .2; } if (l > .15) quiet(); }, true);
-function letGo() { if (!grab) return; const l = grab.l || 0; pull.forEach(p => { p.to = 0; }); if (l > .25) { wobble = Math.min(1.6, .5 + l * .5); A.wake(); const top = Math.min(11, grab.k || 0), n = A.ctx ? A.ctx.currentTime : 0; for (let i = 0; i < 4; i++) if (top - i * 2 >= 0) A.chime(scale(top - i * 2), n + i * .075, .12); P.head.rz.kick(pull[0].x * 2.5); P.earL.rz.kick(6); P.earR.rz.kick(-6); if (l > 1.9) toss(); } grab = null; }
-const pickAt = (x, y) => { aim({ clientX: x, clientY: y }); return ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : [])], false)[0]; };
+function letGo() { pet = null; if (!grab) return; const l = grab.l || 0; pull.forEach(p => { p.to = 0; }); if (l > .25) { wobble = Math.min(1.6, .5 + l * .5); A.wake(); const top = Math.min(11, grab.k || 0), n = A.ctx ? A.ctx.currentTime : 0; for (let i = 0; i < 4; i++) if (top - i * 2 >= 0) A.chime(scale(top - i * 2), n + i * .075, .12); P.head.rz.kick(pull[0].x * 2.5); P.earL.rz.kick(6); P.earR.rz.kick(-6); if (l > 1.9) toss(); } grab = null; }
+const pickAt = (x, y) => { aim({ clientX: x, clientY: y }); return ray.intersectObjects([...(inC() ? pickC : []), ...(inP() ? pickP : []), ...(view === 'bunny' ? pickB : [])], false)[0]; };
 // a fingertip is wider than a bead, so a tap that lands just beside something counts as a tap on it
 const near = (x, y) => { for (const r of [10, 18]) for (let a = 0; a < 8; a++) { const h = pickAt(x + Math.cos(a * .785) * r, y + Math.sin(a * .785) * r); if (h) return h; } return null; };
 const end = e => { fingers.delete(e.pointerId); const d = down; down = null; hold = 0; letGo(); if (e.type === 'pointercancel' || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600) return;
   if (!d.h && (!up || document.body.classList.contains('bare') || e.pointerType === 'mouse' || !(d.h = near(d.x, d.y)))) { document.body.classList.remove('bare'); return; }
-  A.wake(); quiet(); if (!up) { setUp(true); return; } const o = d.h.object.userData; if (o.n) poke(d.h, o.n); else tapC(d.h, o); };
+  A.wake(); quiet(); if (!up) { setUp(true); return; } const o = d.h.object.userData; if (o.n) poke(d.h, o.n); else if (o.b) tapB(d.h, o.b); else tapC(d.h, o); };
 document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
 function poke(h, n) { G.uP.value.copy(h.point); G.uD.value.copy(ray.ray.direction); dent.kick(5.2); wobble = 1; if (S.play && view === 'both') S.sing = 2; mouthTo = .9; mouthT = .18; blink = 1; A.chime(scale(NOTE[n]), 0, .2); const side = pan.worldToLocal(hitP.copy(h.point)).x > P[n].x0 ? 1 : -1;
   if (n === 'leg') wave = 1.6; if (n === 'head' || n.startsWith('ear')) { P.head.ry.kick(side * -3.2); P.head.rz.kick(-side * 1.4); if (n !== 'head') P[n].rz.kick(9); } else { P.head.rx.kick(1.8); if (n.startsWith('foot')) P[n].rz.kick(3.4); if (n === 'belly' || n === 'band') { P.earL.rz.kick(5); P.earR.rz.kick(-5); P.leg.rz.kick(1.5); } } }
@@ -409,7 +520,7 @@ function doSmash() { if (!up) setUp(true); setApart(false); if (smash) return; s
 const on = (id, f) => each(id, b => { b.onclick = () => { A.wake(); idle = 0; f(); }; });
 const SKIN = ['Ink', 'Gold', 'Cosmos', 'Pearl'];
 on('flat', () => setUp(!up)); on('play', () => { if (!up) setUp(true); setPlay(!S.play); }); on('apart', () => { if (!up) setUp(true); setApart(!apart); }); on('smash', doSmash);
-on('toss', toss); document.querySelectorAll('[data-skin-to]').forEach(b => { b.onclick = () => { A.wake(); idle = 0; setSkin(+b.dataset.skinTo); }; }); on('cam', () => { if (show_) setShow(false); setCam(cam + 1); }); on('show', () => { if (!up) setUp(true); if (show_) setPlay(false); else setShow(true); }); on('remix', () => { remix(); if (!S.play) setPlay(true); }); on('erupt', doErupt);
+on('toss', toss); on('hop', bHop); on('lull', () => { if (!up) setUp(true); if (asleep && !lull) wakeUp(); setLull(!lull); }); document.querySelectorAll('[data-skin-to]').forEach(b => { b.onclick = () => { A.wake(); idle = 0; setSkin(+b.dataset.skinTo); }; }); on('cam', () => { if (show_) setShow(false); setCam(cam + 1); }); on('show', () => { if (!up) setUp(true); if (show_) setPlay(false); else setShow(true); }); on('remix', () => { remix(); if (!S.play) setPlay(true); }); on('erupt', doErupt);
 function nextSkin() { setSkin((G.uSkin.value + 1) % 4); }
 function setSkin(k, silent) { G.uSkin.value = k; document.body.dataset.skin = k; for (const m of skins) m.envMap = k === 1 ? envC : envP; document.querySelectorAll('[data-skin-to]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.skinTo === k)); keep(); if (silent) return; if (!up) setUp(true); wobble = .7; G.uP.value.set(0, 0, 0).applyMatrix4(pan.matrixWorld); A.chime(scale(k * 2 + 3)); }
 const setSound = v => { A.on = v; document.body.classList.toggle('muted', !v); each('mute', b => { b.setAttribute('aria-label', v ? 'Turn sound off' : 'Turn sound on'); }); keep(); };
@@ -439,17 +550,17 @@ addEventListener('hashchange', () => { const before = pack(); if (unpack(locatio
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { A.wake(); show(b.dataset.go); keep(); }; });
 // after a mouse click or a tap a button lets go of the focus, so space and the other keys go back to the toy
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });
-const KEYS = { m: 'mute', r: 'remix', e: 'erupt', x: 'smash', s: 'apart', t: 'toss', c: 'cam', w: 'show', p: 'flat' };
-const press = id => { if (id === 'flat') { A.wake(); setUp(!up); return; } const b = [...document.querySelectorAll(`#dock [data-do=${id}], header [data-do=${id}]`)].find(b => b.getClientRects().length); if (b) b.click(); };
+const KEYS = { l: 'lull', m: 'mute', r: 'remix', e: 'erupt', x: 'smash', s: 'apart', t: 'toss', c: 'cam', w: 'show', p: 'flat' };
+const press = id => { if (id === 'flat') { A.wake(); setUp(!up); return; } if (id === 'mute') { setSound(!A.on); return; } const b = [...document.querySelectorAll(`#dock [data-do=${id}], header [data-do=${id}]`)].find(b => b.getClientRects().length); if (b) b.click(); };
 addEventListener('keydown', e => { const t = e.target.closest ? e.target : document.body, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 'Escape') { document.body.classList.remove('bare'); shut(); return; }
   if (t.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
   const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[k];
   if (d) { e.preventDefault(); if (!up) return; idle = 0; if (show_) setShow(false); angles(); let th = sph.theta + d[0]; if (view === 'both') th = Math.max(-2.7, Math.min(-.45, th)); go(th, Math.max(.15, Math.min(controls.maxPolarAngle, sph.phi + d[1])), sph.radius, controls.target.toArray(), .25); return; }
   if (t.closest('button') && (k === ' ' || k === 'Enter') || e.repeat) return; // the focused button's own press
-  if (k === ' ') { e.preventDefault(); press(show_ ? 'show' : view === 'panda' ? 'toss' : 'play'); }
+  if (k === ' ') { e.preventDefault(); press(show_ ? 'show' : view === 'panda' ? 'toss' : view === 'bunny' ? 'hop' : 'play'); }
   else if (k === 'h') document.body.classList.toggle('bare');
-  else if ('123'.includes(k)) { show(['citadel', 'panda', 'both'][k - 1]); keep(); }
+  else if ('1234'.includes(k)) { show(['citadel', 'panda', 'both', 'bunny'][k - 1]); keep(); }
   else if (KEYS[k]) press(KEYS[k]); });
 
 // ================= every frame
@@ -519,15 +630,16 @@ function step(dt) {
   // a flat page that nobody is touching costs nothing
   still = !up && rise === 0 && !fly ? still + dt : 0; if (still > 1.2) return;
   if (rise < 1 || !up) dirty = Math.max(dirty, 2);
-  controls.enabled = up && !grab;
+  controls.enabled = up && !grab && !pet;
   if (fly) { fly.t = Math.min(1, fly.t + dt / fly.secs); const k = ease(fly.t); controls.target.lerpVectors(fly.from, fly.to, k); sph.set(lerp(fly.a.radius, fly.r, k), lerp(fly.a.phi, fly.phi, k), lerp(fly.a.theta, fly.th, k)); camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target); if (fly.t === 1) fly = null; }
-  else if (up) { controls.autoRotate = !calm && !grab && !fingers.size; controls.autoRotateSpeed = view === 'citadel' ? .7 : Math.cos(time * .35) * 1.1; if (!grab) controls.update(); }
+  else if (up) { controls.autoRotate = !calm && !grab && !pet && !fingers.size; controls.autoRotateSpeed = view === 'citadel' ? .7 : Math.cos(time * .35) * 1.1; if (!grab) controls.update(); }
   if (Math.abs(lens - camera.fov) > .05) { camera.fov += (lens - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
-  if (inC()) citadelStep(dt, e); if (inP()) pandaStep(dt, e);
-  worldStep(dt, e); const night = view !== 'panda';
+  if (inC()) citadelStep(dt, e); if (inP()) pandaStep(dt, e); if (view === 'bunny') bunnyStep(dt, e);
+  worldStep(dt, e); const night = inC();
   sky.intensity = lerp(night ? 1.2 : 1, night ? v.sky : lcur.sky, e); sun.intensity = lerp(.25, night ? v.sun : lcur.k, e); sun.color.copy(night ? SUN0 : lcur.sun); rim.intensity = v.rim * e; renderer.toneMappingExposure = lerp(1, v.exp, e);
   camera.updateMatrixWorld(); if (inC() && rise > .02 && frames % 2 === 0) reflect(); if (inC()) { lampStep(e); angles(); beamStep(e); } else L.uL.value.forEach(q => { q.w = 0; });
   if (view === 'panda' && frames % 2 === 0 && (flip || wobble > .02 || grab || wave > 0 || idle < 3)) dirty = Math.max(dirty, 1);
+  if (view === 'bunny' && frames % 2 === 0 && (hopT || pet || happy > .04 || idle < 3 || Math.abs(bSleep - (asleep ? 1 : lullI / 24)) > .01)) dirty = Math.max(dirty, 1);
   if (dirty > 0) { renderer.shadowMap.needsUpdate = true; dirty--; }
   if (shake > .002 && !calm) { const x = (Math.random() - .5) * shake, y = (Math.random() - .5) * shake; camera.position.x += x; camera.position.y += y; renderer.render(scene, camera); camera.position.x -= x; camera.position.y -= y; } else renderer.render(scene, camera);
 }
@@ -542,7 +654,7 @@ function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const
   if (up && rise === 1 && !still) { slow += raw; seen++; if (slow > 1.2) { if (slow / seen > .0225) lighter(); slow = seen = 0; } } }
 function lighter() { if (pr > 1) { if (pr < 1.6) mirrorOn = false; pr = Math.max(1, cap() - .25); } else if (mirrorOn) { mirrorOn = false; return; } else if (pr > .75 && W * Hh > 7e5) pr = .75; else return;
   renderer.setPixelRatio(cap()); renderer.setSize(W, Hh, false); }
-window.__ink = { A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; }, P, pickC, pickP, pack, controls, get view() { return view; }, get up() { return up; }, get rise() { return rise; }, get flip() { return flip; }, get grab() { return grab; }, get show() { return show_; }, get mirror() { return mirrorOn; }, get fly() { return fly; } };
+window.__ink = { bun, B, pickB, get sleep() { return bSleep; }, get asleep() { return asleep; }, get lullI() { return lullI; }, get hopT() { return hopT; }, A, W0, skyDome, basalt, isle, shelf, peaks, lanterns, set mir(v) { mirrorOn = v; }, lake, grove, water, reflect, setCam, doErupt, L, G, get erupt() { return erupt; }, get bar() { return S.bar; }, step, scene, camera, sun, cit, pan, units, pPaper, cPaper, embers, bolts, renderer, S, beads, gems, get pr() { return pr; }, P, pickC, pickP, pack, controls, get view() { return view; }, get up() { return up; }, get rise() { return rise; }, get flip() { return flip; }, get grab() { return grab; }, get show() { return show_; }, get mirror() { return mirrorOn; }, get fly() { return fly; } };
 let was = {}; try { was = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 // The phone's back button and back swipe close what is open, one thing at a time, and only then leave the app.
 // `open()` lists how to close each thing that is open right now, the top one last. `watch` is where opening and closing shows.

@@ -330,7 +330,7 @@ const turn = page => ev(page, () => { const p = __ink.camera.position, t = __ink
 {
   const page = await open(b, srv.url, PHONE, 'reload');
   await risen(page);
-  await tapBtn(page, '[data-go=panda]'); await wait(300); await tapBtn(page, '[data-do=mute]'); await wait(200);
+  await tapBtn(page, '[data-go=panda]'); await wait(300); await tapBtn(page, '[data-do=more]'); await wait(400); await tapBtn(page, '#panel [data-do=mute]'); await wait(200); await tapBtn(page, '[data-do=more]'); await wait(200);
   const k = await st(page);
   await page.reload(); await risen(page, 'panda');
   const k2 = await st(page);
