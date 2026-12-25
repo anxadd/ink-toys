@@ -222,7 +222,7 @@ function tapB(h, n) { A.wake(); const t = A.ctx ? A.ctx.currentTime : 0; if (asl
   else if (n.startsWith('leg')) { B[n].rz.kick(6); mbox(n === 'leg1' ? 72 : 76, t); } else { B.leg1.rz.kick(4); B.leg2.rz.kick(-4); mbox(69, t); } }
 function bunnyStep(dt, e) {
   if (lull && !asleep && time - lullAt > .46 + bSleep * .2) { lullAt = time; lullNote(.9); }
-  if (!asleep && !lull && lullI && clockS() - lastNote > 5) { lastNote = clockS() - 3.9; lullI--; } // left alone half asleep, she slowly perks back up
+  if (!asleep && !lull && !pet && lullI && clockS() - lastNote > 5) { lastNote = clockS() - 3.9; lullI--; } // left alone half asleep, she slowly perks back up
   const to = asleep ? 1 : lullI / 24; bSleep += (to - bSleep) * Math.min(1, dt * (to < bSleep ? 2.5 : 1.1)); happy *= Math.exp(-dt * .6);
   if (!asleep && time > bBlinkAt) { bBlink = 1; bBlinkAt = time + 2 + Math.random() * 3.5; } bBlink = Math.max(0, bBlink - dt * 6);
   const s = calm ? to : bSleep; BG.uClose.value = Math.max(Math.pow(s, 1.6), happy * .34, Math.sin(Math.min(1, bBlink) * Math.PI)) * e;
