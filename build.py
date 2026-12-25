@@ -6,7 +6,7 @@ def icon(n): return re.sub(r'<!--.*?-->|\s*class="[^"]*"|\s*(width|height)="24"'
 html = r('src/page.html')
 html = re.sub(r'\{\{icon (.*?)\}\}', lambda m: icon(m[1]), html)
 html = html.replace('{{font}}', base64.b64encode(open('vendor/figtree.woff2', 'rb').read()).decode())
-html = html.replace('{{data}}', r('src/citadel-data.js') + '\n' + r('src/panda-data.js')).replace('{{app}}', r('src/app.js'))
+html = html.replace('{{data}}', r('src/citadel-data.js') + '\n' + r('src/panda-data.js') + '\n' + r('src/bunny-data.js')).replace('{{app}}', r('src/app.js'))
 def cut(h, name, keep): return re.sub(rf'<!--{name}-->(.*?)<!--/{name}-->\n?', (lambda m: m[1]) if keep else '', h, flags=re.S)
 libs = ''
 for f in ('three.min.js', 'OrbitControls.js'):
