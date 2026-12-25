@@ -59,7 +59,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 [data-view=bunny] #dock>:not(.u),[data-view=bunny] #panel :is(.pb,.cb,.b1,.p0){display:none}
 .bare header,.bare #dock,.bare #pop,.show header{opacity:0;pointer-events:none;visibility:hidden}
 .show #dock>:not([data-do=show]){display:none}
-@media (max-width:374px){.tabs button{padding:0 11px}#dock>button{width:60px}}
+@media (min-width:430px){#panel .snd{display:none}}
+@media (max-width:429px){header [data-do=mute]{display:none}.tabs button{padding:0 12px}}
+@media (max-width:374px){.tabs button{padding:0 9px}#dock>button{width:60px}}
 @media (max-width:345px){#dock>button{width:54px}#dock>.play{margin:-10px 2px}#dock .skins{padding:0}#dock .skins button{width:42px}}
 @media (max-height:430px){#dock{padding:3px}#dock>button{height:48px}#dock>.play{width:54px;height:54px;margin:-4px 4px}#say{bottom:calc(var(--b) + 66px)}#panel{max-height:calc(100% - var(--t) - var(--b) - 64px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -74,6 +76,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 <div class="row pb p0"><span>Skin</span><div class="skins" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div></div>
 <label class="row speed cb" for="speed"><span>Speed</span><output id="bpm" for="speed">118</output><input id="speed" type="range" min="70" max="170" value="118"></label>
 <button class="row cb" data-do="share"><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />   <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /> </svg><span>Copy a link to this beat</span></button><button class="row cb" data-do="mine" id="mine" hidden><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M9 14 4 9l5-5" />   <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /> </svg><span>Back to my own beat</span></button><input id="link" readonly aria-label="Link to this beat">
+<button class="row snd" data-do="mute"><span class="loud"><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />   <path d="M16 9a5 5 0 0 1 0 6" />   <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /> </svg></span><span class="quiet"><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />   <line x1="22" x2="16" y1="9" y2="15" />   <line x1="16" x2="22" y1="9" y2="15" /> </svg></span><span class="loud">Turn sound off</span><span class="quiet">Turn sound on</span></button>
 <button class="row" data-do="hide"><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />   <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />   <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />   <path d="m2 2 20 20" /> </svg><span>Hide the buttons</span></button>
 <button class="row solo p0" data-do="flat"><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />   <path d="M14 2v4a2 2 0 0 0 2 2h4" /> </svg><span>Back to paper</span></button>
 <button class="row" id="install" hidden><svg aria-hidden="true"   xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />   <polyline points="7 10 12 15 17 10" />   <line x1="12" x2="12" y1="15" y2="3" /> </svg><span>Install as an app</span></button></div>
@@ -1342,41 +1345,46 @@ const lp = new THREE.Vector3();
 const [, , BW, BH] = BUN.box, BS = .72, Q = U * BS, BCX = 345, BGY = 302, bun = new THREE.Group(), bbody = new THREE.Group(); bun.position.y = FLOOR; scene.add(bun); bun.add(bbody);
 const BL = new Uint8Array(BW * BH); { let o = 0; for (let i = 0; i < BUN.runs.length; i += 2) { BL.fill(BUN.runs[i], o, o + BUN.runs[i + 1]); o += BUN.runs[i + 1]; } }
 const btex = new THREE.TextureLoader().load(BUN.tex); btex.anisotropy = 8;
-const BG = { uClose: { value: 0 }, uE0: { value: new THREE.Vector4(...BUN.eyes[0]) }, uE1: { value: new THREE.Vector4(...BUN.eyes[1]) }, uBP: { value: new THREE.Vector3(0, -50, 0) }, uBA: { value: 0 } };
+const BG = { uRim: { value: 0 }, uClose: { value: 0 }, uE0: { value: new THREE.Vector4(...BUN.eyes[0]) }, uE1: { value: new THREE.Vector4(...BUN.eyes[1]) }, uBP: { value: new THREE.Vector3(0, -50, 0) }, uBA: { value: 0 } };
 const bmat = (back, face) => { const m = new THREE.MeshStandardMaterial({ map: btex, roughness: .6, envMap: envP, envMapIntensity: .3, alphaTest: .5, alphaToCoverage: true });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, BG);
     // a fingertip pressing into her as it strokes
-    s.vertexShader = 'uniform vec3 uBP;uniform float uBA;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;{vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float d=distance(wp,uBP);transformed-=normal*uBA*exp(-d*d*10.)/length(modelMatrix[0].xyz);}');
+    s.vertexShader = 'uniform vec3 uBP;uniform float uBA;varying float vOZ;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;vOZ=normal.z;{vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float d=distance(wp,uBP);transformed-=normal*uBA*exp(-d*d*10.)/length(modelMatrix[0].xyz);}');
     // closing her eyes squeezes the drawn ink of each eye into a sleepy curve, the same ink where it already sits
-    s.fragmentShader = `uniform float uClose;uniform vec4 uE0,uE1;float bInk;
+    s.fragmentShader = `uniform float uClose,uRim;uniform vec4 uE0,uE1;varying float vOZ;float bInk;
       vec2 lid(vec2 q,vec4 e){vec2 p=(q-e.xy)/e.zw;if(dot(p,p)>=1.)return q;float k=uClose;p.y=(p.y-k*.3*(1.-p.x*p.x))*(1.+9.*k)+k*.42;return e.xy+p*e.zw;}
       vec2 faceUv(vec2 uv){vec2 q=vec2(uv.x*${BW}.,(1.-uv.y)*${BH}.);q=lid(lid(q,uE0),uE1);return vec2(q.x/${BW}.,1.-q.y/${BH}.);}\n` + s.fragmentShader
-      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.rgb*=mix(vec3(.97,.945,.915),vec3(.05,.035,.065),bInk);diffuseColor.a*=texture2D(map,vUv).b;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.62,.14,bInk);'); };
+      .replace('#include <map_fragment>', `vec4 tx=texture2D(map,${face ? 'faceUv(vUv)' : 'vUv'});bInk=${back ? 'tx.g' : 'tx.r'};diffuseColor.a*=texture2D(map,vUv).b;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {float f=abs(dot(normal,normalize(vViewPosition)));bInk=max(bInk*smoothstep(.18,.5,abs(vOZ)),(1.-smoothstep(.15,.33,f))*uRim);
+      diffuseColor.rgb*=mix(vec3(.97,.945,.915),vec3(.05,.035,.065),bInk);roughnessFactor=mix(.62,.14,bInk);}`); };
   return m; };
 const bFront = bmat(false, false), bBack = bmat(true, false), bFace = bmat(false, true);
 // each piece: label in the traced map, how round it puffs, and the joint it turns on (drawing pixels)
-const BPART = { body: [5, .9, 380, 290], paw: [6, .75, 335, 290], head: [1, .82, 340, 238], earL: [2, .42, 222, 108, 'head'], earR: [3, .42, 392, 108, 'head'], bow: [4, .6, 303, 91, 'head'],
-  leg1: [7, .8, 520, 196], leg2: [8, .8, 575, 215], house: [9, .5, 42, 305, 'v'], tree1: [10, .55, 98, 292, 'v'], tree2: [11, .55, 132, 294, 'v'], tree3: [12, .55, 164, 291, 'v'] };
+const BODY = [5, 6, 7, 8], HEAD = [1, 4], BUMP = { 6: .55, 4: .6 }, BPART = { body: [5, .9, 380, 290, 0, BODY], paw: [6, .9, 335, 290, 0, BODY], head: [1, .82, 340, 238, 0, HEAD], earL: [2, .42, 222, 108, 'head'], earR: [3, .42, 392, 108, 'head'], bow: [4, .82, 303, 91, 'head', HEAD],
+  leg1: [7, .9, 520, 196, 0, BODY], leg2: [8, .9, 575, 215, 0, BODY], house: [9, .5, 42, 305, 'v'], tree1: [10, .55, 98, 292, 'v'], tree2: [11, .55, 132, 294, 'v'], tree3: [12, .55, 164, 291, 'v'] };
 const B = {}, pickB = [], bskin = [], bxy = (x, y) => [(x - BCX) * Q, -(y - BGY) * Q];
-function inflate(k, round) { // a mesh for one traced piece: a grid inside its outline, puffed by how far each point is from the edge
+function chamW(D, w, h) { const r2 = Math.SQRT2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (!v) continue; if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + r2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + r2); } D[i] = v; }
+  for (let y = h; y--;) for (let x = w; x--;) { const i = y * w + x; let v = D[i]; if (!v) continue; if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + r2); if (x) v = Math.min(v, D[i + w - 1] + r2); } D[i] = v; } }
+function inflate(k, round, M = [k]) { // a mesh for one traced piece: a grid inside its outline, puffed by how far each point is from the edge
   let x0 = BW, y0 = BH, x1 = 0, y1 = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (BL[y * BW + x] === k) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const p = 6; x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(BW - 1, x1 + p); y1 = Math.min(BH - 1, y1 + p); const w = x1 - x0 + 1, h = y1 - y0 + 1, din = new Float32Array(w * h), dout = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, m = BL[(y + y0) * BW + x + x0] === k; din[i] = m ? 1e9 : 0; dout[i] = m ? 0 : 1e9; }
+  const p = 6; x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(BW - 1, x1 + p); y1 = Math.min(BH - 1, y1 + p); const w = x1 - x0 + 1, h = y1 - y0 + 1, din = new Float32Array(w * h), dout = new Float32Array(w * h), down_ = new Float32Array(w * h);
+  let RU = 0; { const U_ = new Float32Array(BW * BH); for (let i = 0; i < BW * BH; i++) U_[i] = M.includes(BL[i]) ? 1e9 : 0; chamW(U_, BW, BH); for (let i = 0; i < BW * BH; i++) if (M.includes(BL[i])) RU = Math.max(RU, U_[i]); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) din[y * w + x] = U_[(y + y0) * BW + x + x0]; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, m = BL[(y + y0) * BW + x + x0] === k; down_[i] = m ? 1e9 : 0; dout[i] = m ? 0 : 1e9; }
   const cham = D => { const r2 = Math.SQRT2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + r2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + r2); } D[i] = v; }
     for (let y = h; y--;) for (let x = w; x--;) { const i = y * w + x; let v = D[i]; if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + r2); if (x) v = Math.min(v, D[i + w - 1] + r2); } D[i] = v; } };
-  cham(din); cham(dout); let R = 0; for (const v of din) R = Math.max(R, v);
-  const st = R > 30 ? 3 : 2, nx = Math.ceil(w / st) + 1, ny = Math.ceil(h / st) + 1, id = new Int32Array(nx * ny).fill(-1), hs = new Float32Array(nx * ny), XY = [];
+  cham(down_); cham(dout); let R = RU, R2 = 0; for (const v of down_) R2 = Math.max(R2, v); const bump = BUMP[k] || 0;
+  const st = R2 > 30 ? 3 : 2, nx = Math.ceil(w / st) + 1, ny = Math.ceil(h / st) + 1, id = new Int32Array(nx * ny).fill(-1), hs = new Float32Array(nx * ny), XY = [];
   const at = (x, y, D) => D[Math.min(h - 1, y) * w + Math.min(w - 1, x)];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 4.5) continue; const d = Math.min(at(x, y, din), R) / R; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))); id[j * nx + i] = XY.length; XY.push(x + x0, y + y0); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * st, y = j * st; if (at(x, y, dout) > 4.5) continue; const d = Math.min(at(x, y, din), R) / R, d2 = Math.min(at(x, y, down_), R2) / R2; hs[j * nx + i] = R * round * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))) + R2 * bump * Math.sqrt(Math.max(0, 1 - (1 - d2) * (1 - d2))); id[j * nx + i] = XY.length; XY.push(x + x0, y + y0); }
   for (let pass = 0; pass < 2; pass++) { const c = hs.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (id[q] < 0 || !c[q]) continue; let s = 0, n = 0; for (const o of [q, q - 1, q + 1, q - nx, q + nx]) if (id[o] >= 0) { s += c[o]; n++; } hs[q] = s / n; } }
   const n = XY.length / 2, ix = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id[j * nx + i], b = id[j * nx + i + 1], c = id[(j + 1) * nx + i], d = id[(j + 1) * nx + i + 1];
     if (a >= 0 && b >= 0 && c >= 0 && d >= 0) ix.push(a, c, b, b, c, d); else if (a >= 0 && b >= 0 && c >= 0) ix.push(a, c, b); else if (b >= 0 && c >= 0 && d >= 0) ix.push(b, c, d); else if (a >= 0 && c >= 0 && d >= 0) ix.push(a, c, d); else if (a >= 0 && b >= 0 && d >= 0) ix.push(a, d, b); }
   const half = s => { const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2); for (let v = 0; v < n; v++) { const x = XY[v * 2], y = XY[v * 2 + 1], [X, Y] = bxy(x, y), hh = hs[Math.round((y - y0) / st) * nx + Math.round((x - x0) / st)]; pos.set([X, Y, s * hh * Q], v * 3); uv.set([x / BW, 1 - y / BH], v * 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(s > 0 ? ix : ix.map((_, i) => ix[i - i % 3 + [0, 2, 1][i % 3]])); g.computeVertexNormals(); return g; };
   return [half(1), half(-1)]; }
-for (const name in BPART) { const [k, round, px, py, under] = BPART[name], [gf, gb] = inflate(k, round), g = new THREE.Group(), hold = new THREE.Group(), [X, Y] = bxy(px, py);
-  const mf = new THREE.Mesh(gf, name === 'head' ? bFace : bFront), mb = new THREE.Mesh(gb, bBack); for (const m of [mf, mb]) { m.castShadow = m.receiveShadow = true; m.userData.b = name; m.userData.pet = under !== 'v'; m.position.set(-X, -Y, 0); hold.add(m); pickB.push(m); }
+for (const name in BPART) { const [k, round, px, py, under, M] = BPART[name], [gf, gb] = inflate(k, round, M), g = new THREE.Group(), hold = new THREE.Group(), [X, Y] = bxy(px, py);
+  const mf = new THREE.Mesh(gf, name === 'head' ? bFace : bFront), mb = new THREE.Mesh(gb, bBack); for (const m of [mf, mb]) { m.castShadow = true; m.userData.b = name; m.userData.pet = under !== 'v'; m.position.set(-X, -Y, 0); hold.add(m); pickB.push(m); }
   g.add(hold); g.position.set(X, Y, 0); B[name] = { g, hold, x: X, y: Y, rz: new Spring(110, 6), ry: new Spring(60, 8), s: new Spring(160, 7) }; (under === 'v' ? bun : under ? B[under].g : bbody).add(g);
   if (under === 'head') g.position.set(X - B.head.x, Y - B.head.y, 0); }
 // the paper she was drawn on, standing up, that folds down flat as she comes out of it
@@ -1393,11 +1401,12 @@ const LULL = [72, 77, 76, 72, 69, 72, 70, 74, 77, 76, 72, 67, 69, 72, 77, 81, 77
 // palette for her meadow: dusk while she's awake, deep blue night once she's asleep, the moon coming up as she drifts
 const BC = c => new THREE.Color(c), bt = o => ({ ...o, top: BC(o.top), hor: BC(o.hor), land: BC(o.land), hill: o.hill.map(BC), leaf: BC(o.leaf), sun: BC(o.sun), dir: new THREE.Vector3(...o.dir) });
 const BDUSK = bt({ top: '#33378a', hor: '#ffad92', land: '#7d8f66', hill: ['#5d4c86', '#83649a', '#b183a5'], leaf: '#3f6a5a', sun: '#ffe7d2', k: 1, sky: .58, night: .3, dir: [.55, .07, -1], shade: .46 });
-const BNIGHT = bt({ top: '#050925', hor: '#24387e', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.42, .3, -1], shade: .38 });
+const BNIGHT = bt({ top: '#050925', hor: '#24387e', land: '#2f4a70', hill: ['#121a46', '#1a275f', '#273a7a'], leaf: '#1c3e5c', sun: '#e4ecff', k: .62, sky: .48, night: 1, dir: [.5, .2, -1], shade: .38 });
 const BT = bt({ top: '#000', hor: '#000', land: '#000', hill: ['#000', '#000', '#000'], leaf: '#000', sun: '#000', dir: [0, 0, 0], k: 1, sky: 1, night: 0, shade: 0 });
 let bSleep = 0, lullI = 0, asleep = false, lastNote = -9, happy = 0, lull = false, lullAt = 0, hopT = 0, bBlink = 0, bBlinkAt = 3, lamp = 0, lampOn = false, breath = 0, pet = null, bLight = 0;
 const mbox = (m, when = 0, v = .13) => { A.tone(hz(m), { v, t: 2.4, when, wet: true }); A.tone(hz(m) * 2, { v: v * .16, t: .7, when, wet: true }); A.tone(hz(m) * 5.4, { v: v * .05, t: .09, when, wet: true }); }; // a music-box tine
-function lullNote(v = 1) { if (time - lastNote < .11) return; lastNote = time; A.wake(); const i = lullI % 24, n = A.ctx ? A.ctx.currentTime : 0, soft = asleep ? .5 : 1;
+const clockS = () => performance.now() / 1000;
+function lullNote(v = 1) { if (clockS() - lastNote < .11) return; lastNote = clockS(); A.wake(); const i = lullI % 24, n = A.ctx ? A.ctx.currentTime : 0, soft = asleep ? .5 : 1;
   mbox(LULL[i], n, .13 * v * soft); if (i % 3 === 0) A.tone(hz(BASS[i / 3]), { v: .07 * soft, t: 2.8, when: n, wet: true }); happy = Math.min(1, happy + .28); B.bow.s.kick(1.2);
   lullI++; if (lullI >= 24) { lullI = 0; if (!asleep) fallAsleep(); } }
 function fallAsleep() { asleep = true; setLull(false); A.tone(196, { f2: 147, t: 1.6, v: .05, wet: true }); say('She’s asleep. Tap her to wake her.', 3600); }
@@ -1418,11 +1427,11 @@ function tapB(h, n) { A.wake(); const t = A.ctx ? A.ctx.currentTime : 0; if (asl
   else if (n.startsWith('leg')) { B[n].rz.kick(6); mbox(n === 'leg1' ? 72 : 76, t); } else { B.leg1.rz.kick(4); B.leg2.rz.kick(-4); mbox(69, t); } }
 function bunnyStep(dt, e) {
   if (lull && !asleep && time - lullAt > .46 + bSleep * .2) { lullAt = time; lullNote(.9); }
-  if (!asleep && !lull && lullI && time - lastNote > 5) { lastNote = time - 3.9; lullI--; } // left alone half asleep, she slowly perks back up
+  if (!asleep && !lull && lullI && clockS() - lastNote > 5) { lastNote = clockS() - 3.9; lullI--; } // left alone half asleep, she slowly perks back up
   const to = asleep ? 1 : lullI / 24; bSleep += (to - bSleep) * Math.min(1, dt * (to < bSleep ? 2.5 : 1.1)); happy *= Math.exp(-dt * .6);
   if (!asleep && time > bBlinkAt) { bBlink = 1; bBlinkAt = time + 2 + Math.random() * 3.5; } bBlink = Math.max(0, bBlink - dt * 6);
   const s = calm ? to : bSleep; BG.uClose.value = Math.max(Math.pow(s, 1.6), happy * .34, Math.sin(Math.min(1, bBlink) * Math.PI)) * e;
-  BG.uBA.value += ((pet && pet.on ? .05 : 0) - BG.uBA.value) * Math.min(1, dt * 14);
+  BG.uBA.value += ((pet && pet.on ? .05 : 0) - BG.uBA.value) * Math.min(1, dt * 14); BG.uRim.value = e;
   for (const c of ['top', 'hor', 'land', 'leaf', 'sun']) BT[c].lerpColors(BDUSK[c], BNIGHT[c], s); BT.hill.forEach((c, i) => c.lerpColors(BDUSK.hill[i], BNIGHT.hill[i], s)); BT.dir.lerpVectors(BDUSK.dir, BNIGHT.dir, s); for (const c of ['k', 'sky', 'night', 'shade']) BT[c] = lerp(BDUSK[c], BNIGHT[c], s);
   // happy, she kicks her feet; sleepy, they sink down and her ears droop
   const kick = calm ? 0 : happy * (1 - s * .7) * .26, w = time * 5.2; B.leg1.rz.to = -.5 * s + kick * Math.sin(w); B.leg2.rz.to = -.42 * s + kick * Math.sin(w + 2.4); B.earL.rz.to = .26 * s; B.earR.rz.to = -.26 * s; B.head.rz.to = .07 * s;
@@ -1576,7 +1585,7 @@ function worldStep(dt, e) {
   else { auK += ((S.play ? 1 : 0) * .8 + blast * .5 - auK) * Math.min(1, dt * 3); S1.uAur.value.lerp(auC.set(blast > .3 ? '#ff6a2a' : gems[S.chord].hue), Math.min(1, dt * 5)); S1.uAurK.value = Math.min(1, auK); W0.uPulse.value = thump * .8 + blast * 1.6; W0.uPulseC.value.copy(S1.uAur.value); W0.uSun.value.copy(S1.uOrb.value).setY(.45).normalize(); basalt.emissiveIntensity = (.35 + thump * .9 + blast * 1.6) * e; ring += dt; if (thump > .97) ring = .32; water.material.uniforms.uRing.value = ring; water.material.uniforms.uRef.value += ((mirrorOn ? 1 : 0) - water.material.uniforms.uRef.value) * .1;
     for (let i = 0; i < LN; i++) { const q = li[i]; if (q.f) { la.set([q.x, q.y * e + (1 - e) * -3, q.z], i * 3); continue; } q.y += q.s * dt; if (q.y > 13) q.y = LAKE; la.set([q.x + Math.sin(time * .3 + q.a) * .6, q.y + thump * .06 - (1 - e) * 6, q.z + Math.cos(time * .25 + q.a * 2) * .6], i * 3); } lg.attributes.position.needsUpdate = true; lanterns.material.opacity = e; }
   if (night) S1.uOrb.value.set(...(view === 'both' ? [1, .075, .05] : [.6, .07, -.8])); else S1.uOrb.value.copy(lcur.dir); if (night) peaks.rotation.y = -Math.atan2(S1.uOrb.value.z, S1.uOrb.value.x);
-  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.085, .13, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
+  S1.uOrbR.value = night ? .115 : view === 'bunny' ? lerp(.05, .075, lcur.night) : lerp(.1, .075, lcur.night); S1.uTop.value.copy(t.top); S1.uHor.value.copy(t.hor); S1.uOrbC.value.copy(t.sun); S1.uNight.value = t.night; S1.uFlat.value.copy(col[view].flat); S1.uE.value = e; W0.uFog.value.copy(t.hor).lerp(t.top, night ? .22 : .05); W0.uSunC.value.copy(t.sun); W0.uShade.value = t.shade;
 }
 
 // ================= sound
@@ -1636,7 +1645,7 @@ const hop = new Spring(170, 9), dent = new Spring(260, 10), pull = [new Spring(2
 const VIEW = {
   citadel: { bg: '#4a1a33', flatBg: '#c6bac2', at: [.1, 1.25, 0], th: -.72, ph: 1.33, fov: 44, hx: 3.75, hy: 3.9, sky: .16, sun: .6, rim: 1.5, exp: 1.1, sunAt: [-4, 9, -3], say: 'Press play, or hold down the black core' },
   panda: { bg: '#f0ae2c', flatBg: '#bdb7bb', at: [0, .15, .2], th: -.42, ph: 1.45, fov: 40, hx: 2.35, hy: 2.8, sky: .55, sun: 1.25, rim: 0, exp: 1.02, sunAt: [-2.6, 9, 4], say: 'Grab him anywhere and pull. He chimes.' },
-  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.05, FLOOR + .95, 0], th: -.55, ph: 1.38, fov: 40, hx: 2.5, hy: 1.55, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
+  bunny: { bg: '#33378a', flatBg: '#bdb7bb', at: [-.05, FLOOR + .9, 0], th: -.55, ph: 1.36, fov: 40, hx: 2.15, hy: 1.35, sky: .5, sun: 1, rim: 0, exp: 1.05, sunAt: [-3.5, 8, 5], say: 'Stroke her slowly. She hums herself to sleep.' },
   both: { bg: '#3d1530', at: [1.2, 2, 0], th: -1.57, ph: 1.4, fov: 44, hx: 3.6, hy: 4.2, sky: .07, sun: .16, rim: .5, exp: 1.15, sunAt: [-4, 9, -3], say: 'Press Show and watch him' } };
 const col = {}; for (const k in VIEW) col[k] = { bg: new THREE.Color(VIEW[k].bg), flat: new THREE.Color(VIEW[k].flatBg || VIEW[k].bg) }; const SUN0 = new THREE.Color('#fff1e6');
 const fit = flat => { const a = W / Hh, v = VIEW[view], t = Math.tan((flat ? 32 : v.fov) * Math.PI / 360); if (flat) return view === 'panda' ? Math.max(2.6 / t, 2.25 / (t * a)) : view === 'bunny' ? Math.max((BH * Q / 2 + .25) / t, (BW * Q / 2 + .2) / (t * a)) : Math.max(4.9 / t, 2.9 / (t * a)); return Math.max(v.hy * (Hh < 520 ? 1.16 : 1) / t, v.hx / (t * Math.max(a, .5))); }; // a short screen leaves room for the buttons above and below
@@ -1747,7 +1756,7 @@ document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { A.wake
 // after a mouse click or a tap a button lets go of the focus, so space and the other keys go back to the toy
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });
 const KEYS = { l: 'lull', m: 'mute', r: 'remix', e: 'erupt', x: 'smash', s: 'apart', t: 'toss', c: 'cam', w: 'show', p: 'flat' };
-const press = id => { if (id === 'flat') { A.wake(); setUp(!up); return; } const b = [...document.querySelectorAll(`#dock [data-do=${id}], header [data-do=${id}]`)].find(b => b.getClientRects().length); if (b) b.click(); };
+const press = id => { if (id === 'flat') { A.wake(); setUp(!up); return; } if (id === 'mute') { setSound(!A.on); return; } const b = [...document.querySelectorAll(`#dock [data-do=${id}], header [data-do=${id}]`)].find(b => b.getClientRects().length); if (b) b.click(); };
 addEventListener('keydown', e => { const t = e.target.closest ? e.target : document.body, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 'Escape') { document.body.classList.remove('bare'); shut(); return; }
   if (t.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;

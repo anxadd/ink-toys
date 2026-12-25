@@ -13,8 +13,8 @@ async function stroke(page, cdp, a, c, steps = 14) { await cdp.send('Input.dispa
 const tapBtn = async (page, sel) => { const h = await page.$(sel); const box = h && await h.boundingBox(); if (!box) return false; await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); return true; };
 for (const [name, vp] of [['phone', PHONE], ['small', { ...PHONE, width: 360, height: 740 }]]) {
   const page = await open(b, srv.url, vp, name); await wait(1500);
-  const head = await ev(page, () => { const t = document.querySelector('header .tabs').getBoundingClientRect(), i = document.querySelector('header .ic').getBoundingClientRect(); return { tr: t.right, il: i.left, ir: i.right, w: innerWidth }; });
-  check(head.tr <= head.il - 4 && head.ir <= head.w, `${name}: four tabs and the sound and menu buttons fit (${JSON.stringify(head)})`);
+  const head = await ev(page, () => { const t = document.querySelector('header .tabs').getBoundingClientRect(), i = document.querySelector('header .ic').getBoundingClientRect(), s = [...document.querySelectorAll('[data-do=mute]')].filter(e => e.getClientRects().length).length; return { tr: t.right, il: i.left, ir: i.right, w: innerWidth, s }; });
+  check(head.tr <= head.il - 4 && head.ir <= head.w && head.s === 1, `${name}: four tabs and the menu fit, with sound in one place (${JSON.stringify(head)})`);
   check(await tapBtn(page, '[data-go=bunny]'), `${name}: bunny tab`); check(await risen(page), `${name}: she rises`); await wait(1200); await shot(page, `${name}-bunny`);
   if (name === 'small') { check(!page.errors.length, `${name}: no errors ${page.errors.join(' | ')}`); continue; }
   const cdp = await page.context().newCDPSession(page);
@@ -24,12 +24,13 @@ for (const [name, vp] of [['phone', PHONE], ['small', { ...PHONE, width: 360, he
   const s1 = await ev(page, () => ({ i: __ink.lullI, cam: __ink.camera.position.toArray() }));
   check(s1.i >= 2, `phone: stroking her plays the lullaby (${s1.i} notes)`);
   for (let k = 0; k < 10 && !(await ev(page, () => __ink.asleep)); k++) { await stroke(page, cdp, { x: headP.x - 30, y: headP.y }, { x: body.x + 60, y: body.y + 10 }); await wait(150); if (k === 2) await shot(page, 'phone-drowsy'); }
-  check(await ev(page, () => __ink.asleep), 'phone: enough stroking puts her to sleep'); await wait(2500); await shot(page, 'phone-asleep');
+  check(await ev(page, () => __ink.asleep), 'phone: enough stroking puts her to sleep'); for (let t = 0; t < 40 && await ev(page, () => __ink.sleep < .97); t++) await wait(250); await shot(page, 'phone-asleep');
   const ear = await spot(page, 'earR'); await page.touchscreen.tap(ear.x, ear.y); await wait(500); check(!(await ev(page, () => __ink.asleep)), 'phone: a tap wakes her');
   await tapBtn(page, '#dock [data-do=hop]'); await wait(380); check(await ev(page, () => __ink.hopT > 0), 'phone: Hop makes her hop'); await shot(page, 'phone-hop'); await wait(900);
   await tapBtn(page, '#dock [data-do=lull]'); await wait(1600); check(await ev(page, () => __ink.lullI > 0), 'phone: the moon button sings the lullaby'); await tapBtn(page, '#dock [data-do=lull]');
   const house = await spot(page, 'house'); check(!!house, 'phone: the little house is on screen'); if (house) { await page.touchscreen.tap(house.x, house.y); await wait(600); }
-  await tapBtn(page, '#dock [data-do=flat]'); await wait(2500); await shot(page, 'phone-paper');
+  await tapBtn(page, '#dock [data-do=flat]'); for (let t = 0; t < 60 && await ev(page, () => __ink.rise > 0); t++) await wait(250); await wait(400); await shot(page, 'phone-paper');
+  await tapBtn(page, '[data-do=more]'); await wait(400); await tapBtn(page, '#panel [data-do=mute]'); await wait(200); check(await ev(page, () => !__ink.A.on), 'phone: sound turns off from the menu'); await tapBtn(page, '#panel [data-do=mute]'); await tapBtn(page, '[data-do=more]'); await wait(300);
   await page.goBack().catch(() => {}); await wait(800); check(await ev(page, () => __ink.view), 'phone: back from the bunny goes to the tab before (' + await ev(page, () => __ink.view) + ')');
   check(!page.errors.length, `phone: no errors ${page.errors.join(' | ')}`); await page.context().close();
 }

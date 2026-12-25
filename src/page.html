@@ -60,7 +60,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 [data-view=bunny] #dock>:not(.u),[data-view=bunny] #panel :is(.pb,.cb,.b1,.p0){display:none}
 .bare header,.bare #dock,.bare #pop,.show header{opacity:0;pointer-events:none;visibility:hidden}
 .show #dock>:not([data-do=show]){display:none}
-@media (max-width:374px){.tabs button{padding:0 11px}#dock>button{width:60px}}
+@media (min-width:430px){#panel .snd{display:none}}
+@media (max-width:429px){header [data-do=mute]{display:none}.tabs button{padding:0 12px}}
+@media (max-width:374px){.tabs button{padding:0 9px}#dock>button{width:60px}}
 @media (max-width:345px){#dock>button{width:54px}#dock>.play{margin:-10px 2px}#dock .skins{padding:0}#dock .skins button{width:42px}}
 @media (max-height:430px){#dock{padding:3px}#dock>button{height:48px}#dock>.play{width:54px;height:54px;margin:-4px 4px}#say{bottom:calc(var(--b) + 66px)}#panel{max-height:calc(100% - var(--t) - var(--b) - 64px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -75,6 +77,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 <div class="row pb p0"><span>Skin</span><div class="skins" role="group" aria-label="Skin"><button data-skin-to="0" aria-label="Ink skin" aria-pressed="true"></button><button data-skin-to="1" aria-label="Gold skin" aria-pressed="false"></button><button data-skin-to="2" aria-label="Cosmos skin" aria-pressed="false"></button><button data-skin-to="3" aria-label="Pearl skin" aria-pressed="false"></button></div></div>
 <label class="row speed cb" for="speed"><span>Speed</span><output id="bpm" for="speed">118</output><input id="speed" type="range" min="70" max="170" value="118"></label>
 <button class="row cb" data-do="share">{{icon link}}<span>Copy a link to this beat</span></button><button class="row cb" data-do="mine" id="mine" hidden>{{icon undo-2}}<span>Back to my own beat</span></button><input id="link" readonly aria-label="Link to this beat">
+<button class="row snd" data-do="mute"><span class="loud">{{icon volume-2}}</span><span class="quiet">{{icon volume-x}}</span><span class="loud">Turn sound off</span><span class="quiet">Turn sound on</span></button>
 <button class="row" data-do="hide">{{icon eye-off}}<span>Hide the buttons</span></button>
 <button class="row solo p0" data-do="flat">{{icon file}}<span>Back to paper</span></button>
 <!--hosted--><button class="row" id="install" hidden>{{icon download}}<span>Install as an app</span></button><!--/hosted-->
